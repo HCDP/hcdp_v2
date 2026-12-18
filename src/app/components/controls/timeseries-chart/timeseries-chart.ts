@@ -107,6 +107,20 @@ export class TimeseriesChart {
   private readonly dataZoomThrottle = new ThrottleHandler(250);
   private plotEl?: PlotlyHTMLElement;
   private resizeObserver?: ResizeObserver;
+  private intersectionObserver?: IntersectionObserver;
+
+  private isDestroyed = false;
+  private isContainerInitialized = false;
+  private hasPlotEventListeners = false;
+  private isRendering = false;
+  private pendingFullRender = false;
+  private pendingOverlaySync = false;
+  private pendingRangeSync = false;
+  private resizeRafId?: number;
+  private lastRenderedWidth = 0;
+  private lastRenderedHeight = 0;
+  private lastProcessedRef?: ProcessedTimeseries;
+
   private isClampingZoom = false;
 
   // Authoritative range state (in HST wall-clock ms) + rAF coalescing
@@ -302,22 +316,62 @@ export class TimeseriesChart {
     effect(() => {
       const el = this.chartContainer().nativeElement;
       const data = this.processedData();
-      const label = this.dataLabel();
+      this.dataLabel();
 
-      const targetDate = untracked(() => this.date());
-      const showLine = untracked(() => this.showDateLine());
+      this.ensureContainerObservers(el);
 
-      void this.renderChart(el, data, label, targetDate, showLine);
+      const isNewDataset = data !== this.lastProcessedRef;
+      this.lastProcessedRef = data;
+
+      if(isNewDataset) {
+        this.stopPan();
+        this.pendingRange = undefined;
+        this.pendingRangeSync = false;
+        if(this.rangeRafId !== undefined) {
+          cancelAnimationFrame(this.rangeRafId);
+          this.rangeRafId = undefined;
+        }
+
+        const hasBounds = data.minPlotlyMs !== null && data.maxPlotlyMs !== null;
+        this.activeRange = hasBounds
+          ? [data.minPlotlyMs as number, data.maxPlotlyMs as number]
+          : undefined;
+
+        if(data.statsTs.length > 0) {
+          untracked(() => {
+            this.updateViewportStats(
+              data.statsTs[0],
+              data.statsTs[data.statsTs.length - 1]
+            );
+          });
+        }
+        else {
+          const initStart = untracked(() => this.startDate());
+          const initEnd = untracked(() => this.endDate());
+          this.lastSyncedStartMs = initStart?.toMillis();
+          this.lastSyncedEndMs = initEnd?.toMillis();
+        }
+      }
+
+      if(!this.canRenderContainer(el)) {
+        this.pendingFullRender = true;
+        return;
+      }
+
+      void this.triggerRender();
     });
 
     effect(() => {
       const targetDate = this.date();
       const isVisible = this.showDateLine();
+      const el = this.chartContainer().nativeElement;
 
-      if(!this.plotEl) {
+      if(!this.plotEl || this.pendingFullRender || !this.canRenderContainer(el)) {
+        this.pendingOverlaySync = true;
         return;
       }
 
+      this.pendingOverlaySync = false;
       const { shapes, annotations, labelState } = this.buildDateLineOverlay(
         targetDate,
         isVisible,
@@ -331,7 +385,7 @@ export class TimeseriesChart {
       const start = this.startDate();
       const end = this.endDate();
 
-      if(!this.plotEl || !start || !end) {
+      if(!start || !end) {
         return;
       }
 
@@ -350,15 +404,26 @@ export class TimeseriesChart {
       this.lastSyncedStartMs = startMs;
       this.lastSyncedEndMs = endMs;
       this.activeRange = [clampedStart, clampedEnd];
-      this.scheduleRangeRelayout(this.activeRange);
 
-      this.updateViewportStats(
-        this.fromPlotlyMs(clampedStart),
-        this.fromPlotlyMs(clampedEnd)
-      );
+      untracked(() => {
+        this.updateViewportStats(
+          this.fromPlotlyMs(clampedStart),
+          this.fromPlotlyMs(clampedEnd)
+        );
+      });
+
+      const el = this.chartContainer().nativeElement;
+      if(!this.plotEl || this.pendingFullRender || !this.canRenderContainer(el)) {
+        this.pendingRangeSync = true;
+        return;
+      }
+
+      this.pendingRangeSync = false;
+      this.scheduleRangeRelayout(this.activeRange);
     });
 
     this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
       this.stopPan();
       const container = this.chartContainer().nativeElement;
       container.removeEventListener('wheel', this.onWheel);
@@ -368,7 +433,12 @@ export class TimeseriesChart {
         cancelAnimationFrame(this.rangeRafId);
         this.rangeRafId = undefined;
       }
+      if(this.resizeRafId !== undefined) {
+        cancelAnimationFrame(this.resizeRafId);
+        this.resizeRafId = undefined;
+      }
       this.resizeObserver?.disconnect();
+      this.intersectionObserver?.disconnect();
       if(this.plotEl) {
         Plotly.purge(this.plotEl);
         this.plotEl = undefined;
@@ -377,28 +447,28 @@ export class TimeseriesChart {
   }
 
   zoomToAll() {
-    if(!this.plotEl) {
-      return;
-    }
-
     const { minPlotlyMs, maxPlotlyMs, statsTs } = this.processedData();
     if(minPlotlyMs === null || maxPlotlyMs === null) {
       return;
     }
 
     this.activeRange = [minPlotlyMs, maxPlotlyMs];
-    this.scheduleRangeRelayout(this.activeRange);
 
     if(statsTs.length > 0) {
       this.updateViewportStats(statsTs[0], statsTs[statsTs.length - 1]);
     }
-  }
 
-  zoomTo(period: Period) {
-    if(!this.plotEl) {
+    const el = this.chartContainer().nativeElement;
+    if(!this.plotEl || this.pendingFullRender || !this.canRenderContainer(el)) {
+      this.pendingRangeSync = true;
       return;
     }
 
+    this.pendingRangeSync = false;
+    this.scheduleRangeRelayout(this.activeRange);
+  }
+
+  zoomTo(period: Period) {
     const targetDate = this.date().setZone(HST_ZONE);
     const unit = period.unit;
 
@@ -411,12 +481,179 @@ export class TimeseriesChart {
     );
 
     this.activeRange = [clampedStart, clampedEnd];
-    this.scheduleRangeRelayout(this.activeRange);
 
     this.updateViewportStats(
       this.fromPlotlyMs(clampedStart),
       this.fromPlotlyMs(clampedEnd)
     );
+
+    const el = this.chartContainer().nativeElement;
+    if(!this.plotEl || this.pendingFullRender || !this.canRenderContainer(el)) {
+      this.pendingRangeSync = true;
+      return;
+    }
+
+    this.pendingRangeSync = false;
+    this.scheduleRangeRelayout(this.activeRange);
+  }
+
+  private ensureContainerObservers(container: HTMLDivElement) {
+    if(this.isContainerInitialized) {
+      return;
+    }
+    this.isContainerInitialized = true;
+
+    container.addEventListener('wheel', this.onWheel, { passive: false });
+    container.addEventListener('mousedown', this.onMouseDown, true);
+    container.addEventListener('dblclick', this.onDblClick, true);
+
+    this.resizeObserver = new ResizeObserver(() => {
+      this.scheduleVisibilityOrResizeCheck();
+    });
+    this.resizeObserver.observe(container);
+
+    if(typeof IntersectionObserver !== 'undefined') {
+      this.intersectionObserver = new IntersectionObserver((entries) => {
+        for(const entry of entries) {
+          if(entry.isIntersecting) {
+            this.scheduleVisibilityOrResizeCheck();
+          }
+        }
+      });
+      this.intersectionObserver.observe(container);
+    }
+  }
+
+  private canRenderContainer(el: HTMLElement): boolean {
+    if(!el.isConnected || el.clientWidth <= 0 || el.getClientRects().length === 0) {
+      return false;
+    }
+    const display = getComputedStyle(el).display;
+    return Boolean(display && display !== 'none');
+  }
+
+  private scheduleVisibilityOrResizeCheck() {
+    if(this.isDestroyed || this.resizeRafId !== undefined) {
+      return;
+    }
+
+    this.resizeRafId = requestAnimationFrame(() => {
+      this.resizeRafId = undefined;
+      this.handleVisibilityOrResize();
+    });
+  }
+
+  private handleVisibilityOrResize() {
+    if(this.isDestroyed) {
+      return;
+    }
+
+    const container = this.chartContainer().nativeElement;
+    if(!this.canRenderContainer(container)) {
+      this.lastRenderedWidth = 0;
+      this.lastRenderedHeight = 0;
+      if(!container.isConnected && this.plotEl) {
+        this.pendingFullRender = true;
+      }
+      return;
+    }
+
+    if(this.pendingFullRender || !this.plotEl) {
+      void this.triggerRender();
+      return;
+    }
+
+    if(this.isRendering) {
+      return;
+    }
+
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if(height > 0 && (width !== this.lastRenderedWidth || height !== this.lastRenderedHeight)) {
+      this.lastRenderedWidth = width;
+      this.lastRenderedHeight = height;
+      try {
+        void Promise.resolve(Plotly.Plots.resize(this.plotEl)).catch(() => {});
+      }
+      catch {
+        // Ignore transient hide mid-frame
+      }
+    }
+
+    if(this.pendingOverlaySync || this.pendingRangeSync) {
+      const update: Record< string, unknown > = {};
+
+      if(this.pendingRangeSync && this.activeRange) {
+        update['xaxis.autorange'] = false;
+        update['xaxis.range'] = this.rangeToPlotlyStrs(this.activeRange);
+      }
+
+      const { shapes, annotations, labelState } = this.buildDateLineOverlay(
+        this.date(),
+        this.showDateLine(),
+        this.activeRange
+      );
+      this.lastDateLabelState = labelState;
+      update['shapes'] = shapes;
+      update['annotations'] = annotations;
+
+      this.pendingOverlaySync = false;
+      this.pendingRangeSync = false;
+      void Plotly.relayout(this.plotEl, update);
+    }
+  }
+
+  private async triggerRender() {
+    if(this.isDestroyed) {
+      return;
+    }
+
+    const container = this.chartContainer().nativeElement;
+    if(!this.canRenderContainer(container)) {
+      this.pendingFullRender = true;
+      return;
+    }
+
+    if(this.isRendering) {
+      this.pendingFullRender = true;
+      return;
+    }
+
+    this.isRendering = true;
+    this.pendingFullRender = false;
+    this.pendingOverlaySync = false;
+    this.pendingRangeSync = false;
+
+    try {
+      await this.renderChart(
+        container,
+        untracked(() => this.processedData()),
+        untracked(() => this.dataLabel()),
+        untracked(() => this.date()),
+        untracked(() => this.showDateLine())
+      );
+    }
+    catch {
+      this.pendingFullRender = true;
+    }
+    finally {
+      this.isRendering = false;
+      if(!this.isDestroyed) {
+        if(!this.canRenderContainer(container)) {
+          this.pendingFullRender = true;
+        }
+        else if(this.pendingFullRender) {
+          void this.triggerRender();
+        }
+        else if(
+          this.plotEl &&
+          (container.clientWidth !== this.lastRenderedWidth ||
+            container.clientHeight !== this.lastRenderedHeight)
+        ) {
+          this.scheduleVisibilityOrResizeCheck();
+        }
+      }
+    }
   }
 
   private async renderChart(
@@ -426,13 +663,6 @@ export class TimeseriesChart {
     targetDate: DateTime,
     showLine: boolean
   ) {
-    this.stopPan();
-    this.pendingRange = undefined;
-    if(this.rangeRafId !== undefined) {
-      cancelAnimationFrame(this.rangeRafId);
-      this.rangeRafId = undefined;
-    }
-
     const primaryColor = this.resolveThemeColor('--mat-sys-on-primary-container', '#1976d2');
     const areaFillColor = this.resolveThemeColor('--mat-sys-on-primary-container', '#1976d2', 0.22);
     const textColor = this.resolveThemeColor('--mat-sys-on-surface', '#333333');
@@ -472,14 +702,15 @@ export class TimeseriesChart {
     ];
 
     const hasBounds = processed.minPlotlyMs !== null && processed.maxPlotlyMs !== null;
-    const initialRange: [number, number] | undefined = hasBounds
+    const defaultRange: [number, number] | undefined = hasBounds
       ? [processed.minPlotlyMs as number, processed.maxPlotlyMs as number]
       : undefined;
+    const renderRange = this.activeRange ?? defaultRange;
 
     const { shapes, annotations, labelState } = this.buildDateLineOverlay(
       targetDate,
       showLine,
-      initialRange
+      renderRange
     );
     this.lastDateLabelState = labelState;
 
@@ -498,8 +729,8 @@ export class TimeseriesChart {
       },
       xaxis: {
         type: 'date',
-        autorange: !hasBounds,
-        ...(initialRange ? { range: this.rangeToPlotlyStrs(initialRange) } : {}),
+        autorange: !renderRange,
+        ...(renderRange ? { range: this.rangeToPlotlyStrs(renderRange) } : {}),
         title: { text: 'Timestamp (HST)', font: { size: 15, color: textColor }, standoff: 15 },
         linecolor: axisLineColor,
         tickfont: { color: textColor },
@@ -532,31 +763,21 @@ export class TimeseriesChart {
       showlegend: false,
     };
 
-    const isInitialMount = !this.plotEl;
     const gd = await Plotly.react(container, traces, layout as PartialLayout, this.buildConfig());
-    this.plotEl = gd;
-    this.activeRange = initialRange;
 
-    if(isInitialMount) {
-      gd.on('plotly_relayout', (ev: PlotRelayoutEvent) => this.handleRelayout(ev));
-
-      container.addEventListener('wheel', this.onWheel, { passive: false });
-      container.addEventListener('mousedown', this.onMouseDown, true);
-      container.addEventListener('dblclick', this.onDblClick, true);
-
-      this.resizeObserver = new ResizeObserver(() => {
-        if(this.plotEl) {
-          Plotly.Plots.resize(this.plotEl);
-        }
-      });
-      this.resizeObserver.observe(container);
+    if(this.isDestroyed) {
+      Plotly.purge(gd);
+      return;
     }
 
-    if(processed.statsTs.length > 0) {
-      this.updateViewportStats(
-        processed.statsTs[0],
-        processed.statsTs[processed.statsTs.length - 1]
-      );
+    this.plotEl = gd;
+    this.activeRange = renderRange;
+    this.lastRenderedWidth = container.clientWidth;
+    this.lastRenderedHeight = container.clientHeight;
+
+    if(!this.hasPlotEventListeners) {
+      gd.on('plotly_relayout', (ev: PlotRelayoutEvent) => this.handleRelayout(ev));
+      this.hasPlotEventListeners = true;
     }
   }
 
@@ -820,6 +1041,13 @@ export class TimeseriesChart {
 
   private flushPendingRange() {
     if(!this.plotEl || !this.pendingRange || this.isRelayoutInFlight) {
+      return;
+    }
+
+    const container = this.chartContainer().nativeElement;
+    if(!this.canRenderContainer(container)) {
+      this.pendingRangeSync = true;
+      this.pendingRange = undefined;
       return;
     }
 

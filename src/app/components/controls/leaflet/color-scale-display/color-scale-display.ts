@@ -21,10 +21,10 @@ export class ColorScaleDisplay {
     const gradient = `linear-gradient(to top, ${cssColors.join(', ')})`;
 
     const labels = [
-      `+${max.toFixed(1)}`,
-      `+${(min + diff * 0.75).toFixed(1)}`,
-      `+${(min + diff * 0.5).toFixed(1)}`,
-      `+${(min + diff * 0.25).toFixed(1)}`,
+      `${max.toFixed(1)}`,
+      `${(min + diff * 0.75).toFixed(1)}`,
+      `${(min + diff * 0.5).toFixed(1)}`,
+      `${(min + diff * 0.25).toFixed(1)}`,
       `${min.toFixed(1)}`
     ];
 
