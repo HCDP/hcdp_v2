@@ -1,4 +1,4 @@
-import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, signal, viewChild, untracked, EffectRef, ResourceRef, ChangeDetectionStrategy } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, viewChild, untracked, EffectRef, ChangeDetectionStrategy } from "@angular/core";
 import * as L from "leaflet";
 import { LeafletCompassRose, RoseControlOptions } from "../controls/leaflet/leaflet-compass-rose/leaflet-compass-rose";
 import { LeafletImageExport } from '../controls/leaflet/leaflet-image-export/leaflet-image-export';
@@ -19,6 +19,7 @@ import { LeafletHeader } from '../controls/leaflet/leaflet-header/leaflet-header
 import { FormsModule } from '@angular/forms';
 import { ThrottleHandler } from '../../models/util/util';
 import { ExperimentalBanner } from '../controls/experimental-banner/experimental-banner';
+import { MapScaleExpose } from '../../services/controlHelpers/map-scale-expose';
 
 @Component({
   selector: 'app-map-component',
@@ -31,6 +32,8 @@ export class MapComponent {
   private injector = inject(Injector);
   private assetService = inject(AssetManager);
   private config = inject(Configuration);
+  private scaleService = inject(MapScaleExpose);
+  private destroyRef = inject(DestroyRef);
 
   private resizeThrottle = new ThrottleHandler(100);
   private opacityThrottle = new ThrottleHandler(50, true);
@@ -80,31 +83,47 @@ export class MapComponent {
   readonly mapOpacity = signal<number>(100);
 
   private mapSpinner = new Spinner({
-    lines: 12, 
-    length: 10, 
-    width: 4, 
-    radius: 12, 
+    lines: 12,
+    length: 10,
+    width: 4,
+    radius: 12,
     color: '#fff',
     zIndex: 1000
   });
 
   mapElement = viewChild.required<ElementRef<HTMLDivElement>>('mapElement');
 
-  readonly activeColorScale = signal<ColorScale | undefined>(undefined);
   readonly mapRange = signal<[number, number] | undefined>(undefined, {
     equal: (a, b) => {
       if(a === b) return true;
       if(!a || !b) return false;
-      return a[0] === b[0] && a[1] === b[1];
+      return Object.is(a[0], b[0]) && Object.is(a[1], b[1]);
     }
   });
 
   private baseLayers: {[label: string]: L.TileLayer};
   private layerControl!: L.Control.Layers;
 
+  private isPopupOpen = false;
+  private isUpdatingLayers = false;
+  private lastSelectedLocationKey: string | null = null;
+  private activeLocationPopup: L.Popup | null = null;
+
   map = signal<L.Map | undefined>(undefined);
   roseOptions: RoseControlOptions;
   imageHiddenControls = ["leaflet-control-zoom", "leaflet-control-layers", "leaflet-control-export", "color-scale-config-btn"];
+
+  private getLocationKey(selectedLoc: any): string | null {
+    if(!selectedLoc) return null;
+    if(selectedLoc.type === "map") {
+      const { lat, lng } = selectedLoc.location as MapLocation;
+      return `map:${lat},${lng}`;
+    }
+    if(selectedLoc.type === "station") {
+      return `station:${selectedLoc.location.skn}`;
+    }
+    return null;
+  }
 
   constructor() {
     this.baseLayers = {
@@ -127,6 +146,12 @@ export class MapComponent {
     });
 
     effect(() => {
+      const state = this.typedDataset().mapState;
+      const range = this.mapRange();
+      this.scaleService.setContext(state, range);
+    });
+
+    effect(() => {
       const map = this.map();
       const spinning = this.isSpinning();
 
@@ -142,7 +167,7 @@ export class MapComponent {
 
     effect((onCleanup) => {
       const element = this.imageContainer().nativeElement;
-      
+
       const resizeObserver = new ResizeObserver(() => {
         this.resizeThrottle.run(this.invalidateSize.bind(this));
       });
@@ -155,9 +180,10 @@ export class MapComponent {
 
     // Dataset streams tracking effect
     effect((onDatasetCleanup) => {
-      if(!this.map()) return;
+      const map = this.map();
+      const dataset = this.typedDataset();
+      if(!map || !dataset) return;
 
-      let map = this.map()!;
       const datasetLayerGroup = L.layerGroup().addTo(map);
       let isCancelled = false;
 
@@ -183,7 +209,7 @@ export class MapComponent {
 
       const onMapMouseMove = (e: L.LeafletMouseEvent) => {
         if(lastHoverLatLng && e.latlng.distanceTo(lastHoverLatLng) < 5) {
-          return; 
+          return;
         }
         lastHoverLatLng = e.latlng;
 
@@ -193,13 +219,14 @@ export class MapComponent {
 
         clearHoverEffect();
 
-        // Check ifhovering over a Leaflet marker/shape
+        // Check if hovering over a Leaflet marker/shape
         const isOverInteractiveLayer = (e.originalEvent.target as HTMLElement)
           .classList.contains('leaflet-interactive');
 
         if(isOverInteractiveLayer) {
           hasDataUnderCursor = true;
-        } else {
+        }
+        else {
           // Check raster data matrix
           datasetLayerGroup.eachLayer((layer: any) => {
             if(layer.geoPosToGridValue) {
@@ -216,25 +243,29 @@ export class MapComponent {
           mapContainer.classList.add('map-crosshair-cursor');
 
           hoverTimeout = setTimeout(() => {
-            
+
             if(activeRasterLayer) {
               const value = activeRasterLayer.geoPosToGridValue(e.latlng.lat, e.latlng.lng);
-              const displayValue = Number.isInteger(value) ? value : value.toFixed(2);
+              if(isNaN(value)) return;
+
+              const displayValue = this.formatWithUnit(
+                Number.isInteger(value) ? value : value.toFixed(2)
+              );
 
               hoverTooltip = L.tooltip({
-                permanent: true,     
-                direction: 'top',    
+                permanent: true,
+                direction: 'top',
                 className: 'transient-hover-popup',
                 interactive: false,
                 opacity: 0.95
               })
               .setLatLng(e.latlng)
               .setContent(`<div style="padding: 2px 4px; font-weight: bold;">Value: ${displayValue}</div>`)
-              .addTo(map); 
+              .addTo(map);
 
               if(activeRasterLayer.getCellBoundsFromGeoPos) {
                 const cellBounds = activeRasterLayer.getCellBoundsFromGeoPos(e.latlng);
-                
+
                 if(cellBounds) {
                   hoverHighlightLayer = L.rectangle(cellBounds, {
                     fillColor: "orange",
@@ -249,7 +280,8 @@ export class MapComponent {
             }
           }, 1000);
 
-        } else {
+        }
+        else {
           mapContainer.classList.remove('map-crosshair-cursor');
         }
       };
@@ -266,17 +298,35 @@ export class MapComponent {
       // --- Complete Cleanup ---
       onDatasetCleanup(() => {
         isCancelled = true;
-        
-        // Wipe hover interactions and unbind map listeners
+        this.mapRange.set(undefined);
+        this.lastSelectedLocationKey = null;
+        this.isPopupOpen = false;
+        if(this.activeLocationPopup) {
+          this.isUpdatingLayers = true;
+          map.closePopup(this.activeLocationPopup);
+          this.isUpdatingLayers = false;
+          this.activeLocationPopup = null;
+        }
+
+        // wipe hover interactions and unbind map listeners
         clearHoverEffect();
         map.off('mousemove', onMapMouseMove);
         map.off('mouseout', onMapMouseOut);
         map.getContainer().classList.remove('map-crosshair-cursor');
-        
-        // 2. Destroy layers and child stream effects
+
+        // destroy layers and child stream effects
         map.removeLayer(datasetLayerGroup);
         childEffects.forEach(eRef => eRef?.destroy());
       });
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.mapSpinner.stop();
+      const map = this.map();
+      if(map) {
+        map.remove();
+        this.map.set(undefined);
+      }
     });
   }
 
@@ -290,7 +340,18 @@ export class MapComponent {
       minZoom: this.config.minZoom,
       maxBounds: this.config.mapBounds
     });
+
+    const stationPane = map.createPane('stationPane');
+    stationPane.style.zIndex = '620';
+
     this.map.set(map);
+
+    map.on('popupclose', (e: L.PopupEvent) => {
+      if(e.popup === this.activeLocationPopup && !this.isUpdatingLayers) {
+        this.isPopupOpen = false;
+      }
+    });
+
     this.invalidateSize();
     L.control.scale({
       position: 'bottomleft',
@@ -310,6 +371,7 @@ export class MapComponent {
         if(control) {
           controlContainer.appendChild(control);
           L.DomEvent.disableClickPropagation(controlContainer);
+          L.DomEvent.on(controlContainer, "mousemove pointermove touchmove", L.DomEvent.stopPropagation);
         }
       },
       _addContainer: function(this: any) {
@@ -329,12 +391,10 @@ export class MapComponent {
     this.map()?.invalidateSize();
   }
 
-  setColorScale(colorScale: ColorScale) {
-    this.activeColorScale.set(colorScale);
+  private formatWithUnit(formattedValue: string | number): string {
+    const shortName = this.typedDataset().unitHandler.unit().shortName;
+    return shortName ? `${formattedValue} ${shortName}` : `${formattedValue}`;
   }
-
-
-
 
 
   private handleDataLayer(dataStreamsManager: DataStreamManager, layer: LayerData, mapInstance: L.Map, datasetLayerGroup: L.LayerGroup) {
@@ -346,35 +406,69 @@ export class MapComponent {
 
     untracked(() => {
       layerEffectRef = effect((onLayerCleanup) => {
-        const data = dataStream.value();
-        const colorScale = this.activeColorScale();
+        if(!dataStream.hasValue()) {
+          if(type === "raster") {
+            this.mapRange.set(undefined);
+          }
+          return;
+        }
 
-        if(!data || !colorScale) return;
+        const data = dataStream.value();
+        if(!data) {
+          if(type === "raster") {
+            this.mapRange.set(undefined);
+          }
+          return;
+        }
+
+        if(type === "raster") {
+          const raster = data as RasterData;
+          if(!Number.isFinite(raster.min) || !Number.isFinite(raster.max)) {
+            this.mapRange.set(undefined);
+            return;
+          }
+          this.mapRange.set([raster.min, raster.max]);
+        }
+
+        const initialScale = untracked(() => this.scaleService.activeScale());
+        if(!initialScale) return;
 
         let layerData: {
-            cleanupEvent: () => void;
-            leafletLayer: L.Layer;
+          cleanupEvent: () => void;
+          leafletLayer: L.Layer;
+          updateColorScale: (colorScale: ColorScale) => void;
         };
         switch(type) {
           case "stations": {
-            layerData = this.handleStationLayer(data, colorScale, mapInstance);
+            layerData = this.handleStationLayer(data, initialScale, mapInstance);
             break;
           }
           case "raster": {
-            layerData = this.handleRasterLayer(data, colorScale, mapInstance);
-            break
+            layerData = this.handleRasterLayer(data, initialScale, mapInstance);
+            break;
           }
           default: {
             return;
           }
         }
 
-        const { leafletLayer, cleanupEvent } = layerData;
+        const { leafletLayer, cleanupEvent, updateColorScale } = layerData;
 
         datasetLayerGroup.addLayer(leafletLayer);
         this.layerControl.addOverlay(leafletLayer, label);
 
+        let scaleEffect: EffectRef;
+        untracked(() => {
+          scaleEffect = effect(() => {
+            const colorScale = this.scaleService.activeScale();
+            if(colorScale) {
+              updateColorScale(colorScale);
+            }
+          }, { injector: this.injector });
+        });
+
         onLayerCleanup(() => {
+          scaleEffect.destroy();
           cleanupEvent();
           datasetLayerGroup.removeLayer(leafletLayer);
           this.layerControl.removeLayer(leafletLayer);
@@ -390,8 +484,6 @@ export class MapComponent {
   }
 
   private handleRasterLayer(data: RasterData, colorScale: ColorScale, mapInstance: L.Map) {
-    this.mapRange.set([data.min, data.max]);
-
     const leafletLayer = rasterLayer({
       colorScale,
       data,
@@ -400,52 +492,91 @@ export class MapComponent {
 
     let opacityEffect: EffectRef;
     let currentHighlight: L.Layer | null = null;
+    let isLayerCleanedUp = false;
 
     untracked(() => {
       opacityEffect = effect(() => {
-        const opacity = this.mapOpacity();
+        this.mapOpacity();
         this.opacityThrottle.run(() => {
-          this.setOpacity(leafletLayer, opacity);
+          if(!isLayerCleanedUp) {
+            this.setOpacity(leafletLayer, untracked(() => this.mapOpacity()));
+          }
         });
-        
       }, { injector: this.injector });
     });
 
     // Map -> App Synchronization
     const onMapClick = (e: L.LeafletMouseEvent | any) => {
+      const target = e.originalEvent?.target as HTMLElement | null;
+      if(target?.classList?.contains('leaflet-interactive')) {
+        return;
+      }
+
       const value = leafletLayer.geoPosToGridValue(e.latlng.lat, e.latlng.lng);
       if(isNaN(value)) {
-        return; 
+        return;
       }
-      
+
+      this.lastSelectedLocationKey = null;
       this.typedDataset().locationManager.selectLocation("map", { lat: e.latlng.lat, lng: e.latlng.lng });
     };
 
     mapInstance.on('click', onMapClick);
-    
+
+    const clearHighlight = () => {
+      if(currentHighlight) {
+        mapInstance.removeLayer(currentHighlight);
+        currentHighlight = null;
+      }
+    };
+
+    // Clear the box if the user manually closes the popup
+    const onPopupClose = (e: L.PopupEvent) => {
+      if(e.popup === this.activeLocationPopup && !this.isUpdatingLayers) {
+        clearHighlight();
+      }
+    };
+    mapInstance.on('popupclose', onPopupClose);
+
     // App -> Map Synchronization
     let selectionEffect: EffectRef;
     untracked(() => {
       selectionEffect = effect(() => {
         const selectedLoc = this.typedDataset().locationManager.location();
-        
-        // Clear the previous highlight box ifit exists
-        if(currentHighlight) {
-          mapInstance.removeLayer(currentHighlight);
-          currentHighlight = null;
+        const locationKey = this.getLocationKey(selectedLoc);
+        const isNewLocation = locationKey !== this.lastSelectedLocationKey;
+
+        clearHighlight();
+
+        if(!selectedLoc) {
+          this.lastSelectedLocationKey = null;
+          this.isPopupOpen = false;
+          mapInstance.closePopup();
+          return;
         }
 
-        if(selectedLoc?.type === "map") {
+        if(selectedLoc.type === "map") {
+          if(isNewLocation) {
+            this.lastSelectedLocationKey = locationKey;
+            this.isPopupOpen = true;
+          }
+
+          if(!this.isPopupOpen) {
+            return;
+          }
+
           const mapLocation = selectedLoc.location as MapLocation;
           const { lat, lng } = mapLocation;
-          
+
           const value = leafletLayer.geoPosToGridValue(lat, lng);
-          
+
           if(!isNaN(value)) {
-            mapInstance.flyTo([lat, lng], mapInstance.getZoom(), {
-              animate: true,
-              duration: 0.75
-            });
+            if(isNewLocation) {
+              mapInstance.flyTo([lat, lng], mapInstance.getZoom(), {
+                animate: true,
+                duration: 0.75
+              });
+            }
 
             const cellBounds = leafletLayer.getCellBoundsFromGeoPos(L.latLng(lat, lng));
             if(cellBounds) {
@@ -459,59 +590,66 @@ export class MapComponent {
               }).addTo(mapInstance);
             }
 
-            const displayValue = Number.isInteger(value) ? value : value.toFixed(2);
-
+            const displayValue = this.formatWithUnit(
+              Number.isInteger(value) ? value : value.toFixed(2)
+            );
 
             let popupContent = `
               <b>Value:</b> ${displayValue}<br>
               <small style="color: #666;">Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}</small>
             `;
             let popupContainer = this.createPopupContainer(popupContent);
-            L.popup({ autoPan: false })
-              .setLatLng([lat, lng])
-              .setContent(popupContainer) 
-              .openOn(mapInstance);
 
-
+            if(this.activeLocationPopup && mapInstance.hasLayer(this.activeLocationPopup)) {
+              this.activeLocationPopup
+                .setLatLng([lat, lng])
+                .setContent(popupContainer);
+            }
+            else {
+              this.activeLocationPopup = L.popup({ autoPan: false })
+                .setLatLng([lat, lng])
+                .setContent(popupContainer)
+                .openOn(mapInstance);
+            }
           }
-          else if(!selectedLoc) {
-            mapInstance.closePopup();
+          else {
+            if(this.activeLocationPopup) {
+              this.isUpdatingLayers = true;
+              mapInstance.closePopup(this.activeLocationPopup);
+              this.isUpdatingLayers = false;
+            }
           }
         }
       }, { injector: this.injector });
     });
 
-    // Clear the box if the user manually closes the popup
-    const onPopupClose = () => {
-      if(currentHighlight) {
-        mapInstance.removeLayer(currentHighlight);
-        currentHighlight = null;
-      }
-    };
-    mapInstance.on('popupclose', onPopupClose);
-    
     let cleanupEvent = () => {
+      isLayerCleanedUp = true;
       mapInstance.off('click', onMapClick);
       mapInstance.off('popupclose', onPopupClose);
-      if(currentHighlight) {
-        mapInstance.removeLayer(currentHighlight);
-      }
+      clearHighlight();
       if(opacityEffect) opacityEffect.destroy();
       if(selectionEffect) selectionEffect.destroy();
     };
 
+    const updateColorScale = (nextScale: ColorScale) => {
+      leafletLayer.setColorScale(nextScale);
+    };
+
     return {
       cleanupEvent,
-      leafletLayer: leafletLayer as L.Layer
-    }
+      leafletLayer: leafletLayer as L.Layer,
+      updateColorScale
+    };
   }
 
 
   private handleStationLayer(data: HCDPStationDataManager, colorScale: ColorScale, mapInstance: L.Map) {
     const stations: StationData[] = data.filteredStations();
     const stationGroup = L.featureGroup();
-    
-    const markerMap = new Map<string, L.CircleMarker>();
+
+    const stationLookup = new Map<string, StationData>();
+    const markerEntries: { marker: L.CircleMarker; station: StationData }[] = [];
 
     const pivotZoom = 10;
     const weightToRadiusFactor = 0.4;
@@ -526,14 +664,15 @@ export class MapComponent {
       }
       let weight = radius * weightToRadiusFactor;
       return { radius, weight };
-    }
+    };
 
     stations.forEach((station: StationData) => {
-      const markerColor = colorScale!.getColor(station.value).hex(); 
+      const markerColor = colorScale!.getColor(station.value).hex();
       const { radius, weight } = computeMarkerSizing();
-      const { metadata, value } = station;
-      const { lat, lng, name, skn } = metadata;
+      const { metadata } = station;
+      const { lat, lng, skn } = metadata;
       const marker = L.circleMarker([lat, lng], {
+        pane: 'stationPane',
         radius,
         fillColor: markerColor,
         color: '#000',
@@ -542,19 +681,15 @@ export class MapComponent {
         fillOpacity: 1
       });
 
-      // Set up the popup content
-      const popupContent = `<b>${name || 'Station ' + skn}</b><br/>SKN: ${skn}<br/>Value: ${value.toFixed(2)}`;
-      let popupContainer = this.createPopupContainer(popupContent);
-      
-      // Disable autoPan so the popup opening doesn't interrupt flyTo
-      marker.bindPopup(popupContainer, { autoPan: false });
-
       // Map -> App synchronization
-      marker.on('click', () => {
+      marker.on('click', (e: L.LeafletMouseEvent) => {
+        L.DomEvent.stopPropagation(e);
+        this.lastSelectedLocationKey = null;
         this.typedDataset().locationManager.selectLocation("station", metadata);
       });
 
-      markerMap.set(skn, marker);
+      markerEntries.push({ marker, station });
+      stationLookup.set(skn, station);
       stationGroup.addLayer(marker);
     });
 
@@ -577,25 +712,63 @@ export class MapComponent {
     untracked(() => {
       selectionEffect = effect(() => {
         const selectedLoc = this.typedDataset().locationManager.location();
-        
-        if(selectedLoc?.type === "station") {
-          const stationMetadata = selectedLoc.location;
-          const marker = markerMap.get(stationMetadata.skn);
-          
-          if(marker) {
-            // flyTo prevents snapping and guarantees smooth animation.
-            mapInstance.flyTo(
-              [stationMetadata.lat, stationMetadata.lng], 
-              mapInstance.getZoom(), 
-              {
-                animate: true,
-                duration: 0.75 
-              }
-            );
-            marker.openPopup();
-          }
-        } else {
+        const locationKey = this.getLocationKey(selectedLoc);
+        const isNewLocation = locationKey !== this.lastSelectedLocationKey;
+
+        if(!selectedLoc) {
+          this.lastSelectedLocationKey = null;
+          this.isPopupOpen = false;
           mapInstance.closePopup();
+          return;
+        }
+
+        if(selectedLoc.type === "station") {
+          if(isNewLocation) {
+            this.lastSelectedLocationKey = locationKey;
+            this.isPopupOpen = true;
+          }
+
+          if(!this.isPopupOpen) {
+            return;
+          }
+
+          const stationMetadata = selectedLoc.location;
+          const station = stationLookup.get(stationMetadata.skn);
+
+          if(station) {
+            if(isNewLocation) {
+              mapInstance.flyTo(
+                [stationMetadata.lat, stationMetadata.lng],
+                mapInstance.getZoom(),
+                {
+                  animate: true,
+                  duration: 0.75
+                }
+              );
+            }
+
+            const { name, skn, lat, lng } = station.metadata;
+            const displayValue = this.formatWithUnit(station.value.toFixed(2));
+            const popupContent = `<b>${name || 'Station ' + skn}</b><br/>SKN: ${skn}<br/>Value: ${displayValue}`;
+            let popupContainer = this.createPopupContainer(popupContent);
+
+            if(this.activeLocationPopup && mapInstance.hasLayer(this.activeLocationPopup)) {
+              this.activeLocationPopup
+                .setLatLng([lat, lng])
+                .setContent(popupContainer);
+            }
+            else {
+              this.activeLocationPopup = L.popup({ autoPan: false, offset: [0, -5] })
+                .setLatLng([lat, lng])
+                .setContent(popupContainer)
+                .openOn(mapInstance);
+            }
+          }
+          else if(this.activeLocationPopup) {
+            this.isUpdatingLayers = true;
+            mapInstance.closePopup(this.activeLocationPopup);
+            this.isUpdatingLayers = false;
+          }
         }
       }, { injector: this.injector });
     });
@@ -607,40 +780,45 @@ export class MapComponent {
       }
     };
 
+    const updateColorScale = (nextScale: ColorScale) => {
+      for(const { marker, station } of markerEntries) {
+        marker.setStyle({ fillColor: nextScale.getColor(station.value).hex() });
+      }
+    };
+
     return {
       cleanupEvent,
-      leafletLayer: leafletLayer as L.Layer
-    }
+      leafletLayer: leafletLayer as L.Layer,
+      updateColorScale
+    };
   }
-
-
-
-
 
 
   private handleDatasetStreams(mapInstance: L.Map, datasetLayerGroup: L.LayerGroup, isCancelled: () => boolean): EffectRef[] {
-    const dataStreamsManager = this.typedDataset().dataStreams;
-    if(isCancelled()) return [];
+    return untracked(() => {
+      const dataset = this.typedDataset();
+      const dataStreamsManager = dataset.dataStreams;
+      if(isCancelled()) return [];
 
-    const { layers } = this.typedDataset().mapState;
-    this.mapOpacity.set(this.typedDataset().mapState.opacity);
+      const { layers } = dataset.mapState;
+      this.mapOpacity.set(dataset.mapState.opacity);
 
-    const createdEffects: EffectRef[] = [];
+      const createdEffects: EffectRef[] = [];
 
-    for(let layer of layers) {
-      const layerEffectRef = this.handleDataLayer(dataStreamsManager, layer, mapInstance, datasetLayerGroup)
-      createdEffects.push(layerEffectRef);
-    }
+      for(let layer of layers) {
+        const layerEffectRef = this.handleDataLayer(dataStreamsManager, layer, mapInstance, datasetLayerGroup);
+        createdEffects.push(layerEffectRef);
+      }
 
-    return createdEffects;
+      return createdEffects;
+    });
   }
-
 
 
   createPopupContainer(content: string) {
     const popupContainer = document.createElement('div');
 
-    if(this.tabManager().hasTab("timeseries")) {
+    if(this.dataset().type === "timeseries") {
       content += `
         <hr>
         <a href="javascript:void(0);" class="timeseries-link">
@@ -655,7 +833,7 @@ export class MapComponent {
     if(linkElement) {
       linkElement.addEventListener('click', (e) => {
         e.preventDefault();
-        this.tabManager().tab = "timeseries";
+        this.tabManager().tab = "charts";
       });
     }
 

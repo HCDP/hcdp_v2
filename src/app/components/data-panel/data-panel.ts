@@ -40,17 +40,14 @@ export class DataPanel implements OnInit {
   }
 
   ngOnInit(): void {
-    // 1. Evaluate shadows on manual scroll
+    // evaluate shadows on manual scroll
     this.scrollDispatcher.scrolled().subscribe((scrollable) => {
-      if (
-        scrollable && 
-        this.activeScrollContainer === scrollable.getElementRef().nativeElement
-      ) {
+      if(scrollable && this.activeScrollContainer === scrollable.getElementRef().nativeElement) {
         this.evaluateShadows(this.activeScrollContainer);
       }
     });
 
-    // 2. Evaluate shadows on container resize (dragbar or dynamic data)
+    // evaluate shadows on container resize (dragbar or dynamic data)
     this.resizeObserver = new ResizeObserver(() => {
       if (this.activeScrollContainer) {
         this.evaluateShadows(this.activeScrollContainer);

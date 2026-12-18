@@ -1,0 +1,291 @@
+{
+  "id": "ds-dynamical-rainfall-annual",
+  "label": "Dynamically Downscaled Annual Rainfall Projections",
+  "datatypeLabel": "Rainfall",
+  "description": "Annual rainfall represents the mean total for a calendar year (January-December). Present-day maps (1990-2009) are calculated from historical monthly rainfall maps (Frazier et al., 2016), while late-century projections (2080-2099) apply HRCM simulated percentage changes using the Delta Change Approach under RCP4.5 and RCP8.5.",
+  "layout": {
+    "schema": "static",
+    "data": {
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "model",
+              "period",
+              "units"
+            ],
+            "staticParams": {}
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "downscaling_rainfall",
+          "dsm": "dynamical",
+          "season": "annual"
+        },
+        "units": {
+          "defaultValue": "change_mm",
+          "units": [
+            {
+              "id": "change_mm",
+              "name": "Absolute Change Millimeters",
+              "shortName": "mm change",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -1000,
+                  1000
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "diverging"
+            },
+            {
+              "id": "change_in",
+              "name": "Absolute Change Inches",
+              "shortName": "in change",
+              "system": "usc",
+              "range": {
+                "standard": [
+                  -39,
+                  39
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "diverging"
+            },
+            {
+              "id": "change_percent",
+              "name": "Percent Change",
+              "shortName": "% change",
+              "range": {
+                "standard": [
+                  -50,
+                  50
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "diverging"
+            },
+            {
+              "id": "prediction_mm",
+              "name": "Value Millimeters",
+              "shortName": "mm",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  0,
+                  10000
+                ],
+                "limits": [
+                  0,
+                  null
+                ]
+              },
+              "palette": "sequential"
+            },
+            {
+              "id": "prediction_in",
+              "name": "Value Inches",
+              "shortName": "in",
+              "system": "usc",
+              "range": {
+                "standard": [
+                  0,
+                  394
+                ],
+                "limits": [
+                  0,
+                  null
+                ]
+              },
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "model": "rcp45",
+            "period": "end"
+          },
+          "controls": [
+            {
+              "id": "model",
+              "label": "Future Scenario",
+              "description": "The climate model used to predict future data.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "rcp45",
+                  "label": "RCP 4.5",
+                  "description": "A climate scenario assuming peak emissions around 2040. This scenario approximates a rise in global temperature by between 2.5 and 3°C by the year 2100."
+                },
+                {
+                  "id": "rcp85",
+                  "label": "RCP 8.5",
+                  "description": "A worst-case climate scenario assuming continuously rising rates of emissions. This scenario approximates a rise in global temperature of about 5°C by the year 2100."
+                }
+              ]
+            },
+            {
+              "id": "period",
+              "label": "Data Period",
+              "description": "The period of coverage for the data to display, including baseline present day data and future projections.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "present",
+                  "label": "Present Day",
+                  "description": "Present day baseline values based on recorded climate data."
+                },
+                {
+                  "id": "end",
+                  "label": "Late-Century (2080-2099)",
+                  "description": "Late-century (2080-2099) projections."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "model_rasters",
+                "fieldTag": "model",
+                "label": "Future Scenario",
+                "description": "The climate model used to predict future data.",
+                "defaults": [
+                  "rcp45"
+                ],
+                "values": [
+                  {
+                    "id": "rcp45",
+                    "label": "RCP 4.5",
+                    "description": "A climate scenario assuming peak emissions around 2040. This scenario approximates a rise in global temperature by between 2.5 and 3°C by the year 2100."
+                  },
+                  {
+                    "id": "rcp85",
+                    "label": "RCP 8.5",
+                    "description": "A worst-case climate scenario assuming continuously rising rates of emissions. This scenario approximates a rise in global temperature of about 5°C by the year 2100."
+                  }
+                ]
+              },
+              {
+                "id": "units_rasters",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units and map type the data are represented in.",
+                "defaults": [
+                  "change_mm"
+                ],
+                "values": [
+                  {
+                    "id": "change_mm",
+                    "label": "Absolute Change Millimeters",
+                    "description": "Projected change in rainfall in millimeters relative to present day conditions."
+                  },
+                  {
+                    "id": "change_in",
+                    "label": "Absolute Change Inches",
+                    "description": "Projected change in rainfall in inches relative to present day conditions."
+                  },
+                  {
+                    "id": "change_percent",
+                    "label": "Percent Change",
+                    "description": "Projected percent change in rainfall relative to present day conditions."
+                  },
+                  {
+                    "id": "prediction_mm",
+                    "label": "Value Millimeters",
+                    "description": "Present day or projected future rainfall values in millimeters."
+                  },
+                  {
+                    "id": "prediction_in",
+                    "label": "Value Inches",
+                    "description": "Present day or projected future rainfall values in inches."
+                  }
+                ]
+              },
+              {
+                "id": "period_rasters",
+                "fieldTag": "period",
+                "label": "Data Period",
+                "description": "The period of coverage for the data to display, including baseline present day data and future projections.",
+                "defaults": [
+                  "end"
+                ],
+                "values": [
+                  {
+                    "id": "present",
+                    "label": "Present Day",
+                    "description": "Present day baseline values based on recorded climate data."
+                  },
+                  {
+                    "id": "end",
+                    "label": "Late-Century (2080-2099)",
+                    "description": "Late-century (2080-2099) projections."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Rainfall Map",
+                "description": "A gridded rainfall map representing estimated present day values, predicted future values, or projected changes relative to present day conditions.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "id": "climatology-contemporary-tmax-seasonal",
+  "label": "Contemporary 6-Month Seasonal Average Maximum Air Temperature",
+  "datatypeLabel": "Maximum Temperature",
+  "description": "Average maximum temperature for the dry season (May to October) and wet season (November to April), based on the 30-year contemporary climatological period from 1991 to 2020.",
+  "layout": {
+    "schema": "static",
+    "data": {
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "period"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "contemporary_climatology",
+          "variable": "air_temperature",
+          "mean_type": "mean_seasonal",
+          "aggregation": "max"
+        },
+        "units": {
+          "convertFrom": "tempC",
+          "units": [
+            {
+              "id": "tempC",
+              "name": "Celsius",
+              "shortName": "°C",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -10,
+                  35
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            },
+            {
+              "id": "tempF",
+              "name": "Fahrenheit",
+              "shortName": "°F",
+              "system": "usc",
+              "palette": "sequential",
+              "reverseColors": true
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "period": "dry"
+          },
+          "controls": [
+            {
+              "id": "period",
+              "label": "Data Period",
+              "description": "The time period over which month-year maps were averaged to create the map.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "dry",
+                  "label": "Dry Season",
+                  "description": "Average values aggregated over the dry season (May to October) over the years 1991-2020."
+                },
+                {
+                  "id": "wet",
+                  "label": "Wet Season",
+                  "description": "Average values aggregated over the wet season (November to April) over the years 1991-2020."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "period_rasters",
+                "fieldTag": "period",
+                "label": "Data Period",
+                "description": "The time period over which month-year maps were averaged to create the map.",
+                "defaults": [
+                  "dry",
+                  "wet"
+                ],
+                "values": [
+                  {
+                    "id": "dry",
+                    "label": "Dry Season",
+                    "description": "Average values aggregated over the dry season (May to October) over the years 1991-2020."
+                  },
+                  {
+                    "id": "wet",
+                    "label": "Wet Season",
+                    "description": "Average values aggregated over the wet season (November to April) over the years 1991-2020."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Temperature Map",
+                "description": "A gridded map displaying the average estimated temperature over the selected time period.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

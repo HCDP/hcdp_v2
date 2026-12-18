@@ -1,14 +1,15 @@
-import { inject, Injectable, Signal } from '@angular/core';
+import { inject, Service, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, ActivatedRoute, Params, NavigationEnd, Event } from '@angular/router';
 import { distinctUntilChanged, filter, map } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class UrlStateManager {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+
+  private pendingParams: Params | null = null;
+  private flushScheduled = false;
 
   public params: Signal<Params> = toSignal(this.route.queryParams, {
     initialValue: this.currentParams
@@ -45,14 +46,32 @@ export class UrlStateManager {
   }
     
   updateParams(params: Params) {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: params,
-      queryParamsHandling: "merge" 
-    });
+    this.pendingParams = {
+      ...(this.pendingParams ?? {}),
+      ...params
+    };
+
+    if(!this.flushScheduled) {
+      this.flushScheduled = true;
+      queueMicrotask(() => {
+        const merged = this.pendingParams;
+        this.pendingParams = null;
+        this.flushScheduled = false;
+
+        if(merged) {
+          this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: merged,
+            queryParamsHandling: "merge"
+          });
+        }
+      });
+    }
   }
 
   loadParams(params: Params) {
+    this.pendingParams = null;
+    this.flushScheduled = false;
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: params
@@ -61,6 +80,8 @@ export class UrlStateManager {
 
   // navigate to dataset view
   navigate(dataset: string, view: DataView = "visualize") {
+    this.pendingParams = null;
+    this.flushScheduled = false;
     // clean slashes off of path variables
     dataset = dataset.replace(/^\/+|\/+$/g, '');
     let currentDataset = this.currentPaths;

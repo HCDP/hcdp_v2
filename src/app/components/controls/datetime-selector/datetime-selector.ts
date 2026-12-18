@@ -84,10 +84,7 @@ export class DatetimeSelector {
     this.dateControl.valueChanges
     .pipe(takeUntilDestroyed())
     .subscribe((newDate) => {
-      // 1. Ensure newDate is not null
-      // 2. Ensure Luxon successfully parsed a valid date
-      // 3. Ensure it passes Angular's min/max validators
-      if (newDate && newDate.isValid && this.dateControl.valid) {
+      if(newDate && newDate.isValid && this.dateControl.valid) {
         this.date.set(newDate);
       }
     });

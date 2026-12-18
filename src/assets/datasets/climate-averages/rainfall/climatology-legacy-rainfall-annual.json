@@ -1,0 +1,181 @@
+{
+  "id": "climatology-legacy-rainfall-annual",
+  "label": "Legacy Annual Average Rainfall",
+  "datatypeLabel": "Rainfall",
+  "description": "Annual rainfall maps averaged over the 30-year legacy climatological period from 1978 to 2007.",
+  "layout": {
+    "schema": "static",
+    "data": {
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "period"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "legacy_climatology",
+          "variable": "rainfall",
+          "mean_type": "mean_30yr_annual"
+        },
+        "units": {
+          "convertFrom": "mm",
+          "units": [
+            {
+              "id": "mm",
+              "name": "Millimeters",
+              "shortName": "mm",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  0,
+                  10000
+                ],
+                "limits": [
+                  0,
+                  null
+                ]
+              },
+              "palette": "sequential"
+            },
+            {
+              "id": "in",
+              "name": "Inches",
+              "shortName": "in",
+              "system": "usc",
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "period": "1978-2007"
+          },
+          "controls": [
+            {
+              "id": "period",
+              "label": "Data Period",
+              "description": "The time period over which station data were averaged to create the map (see Giambelluca et al., 2013).",
+              "type": "list",
+              "values": [
+                {
+                  "id": "1978-2007",
+                  "label": "1978-2007",
+                  "description": "30-year climatology averaged over the years 1978-2007."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          },
+          "pdf": {
+            "label": "PDF",
+            "ext": ".pdf",
+            "description": "A portable document format file."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              },
+              {
+                "id": "period_rasters",
+                "fieldTag": "period",
+                "label": "Data Period",
+                "description": "The time period over which station data were averaged to create the map (see Giambelluca et al., 2013).",
+                "defaults": [
+                  "1978-2007"
+                ],
+                "values": [
+                  {
+                    "id": "1978-2007",
+                    "label": "1978-2007",
+                    "description": "30-year climatology averaged over the years 1978-2007."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Rainfall Map",
+                "description": "A gridded map displaying the average estimated rainfall over the selected time period.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "metadata",
+                "fileTag": "metadata",
+                "label": "Metadata and Error Metrics",
+                "description": "Gridded map product metadata and error metrics.",
+                "fileType": "pdf",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

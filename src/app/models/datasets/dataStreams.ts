@@ -1,6 +1,6 @@
 import { inject, Signal, ResourceRef, computed, Injector } from "@angular/core";
 import { ApiHandler, HttpOptions } from "../../services/requests/api-handler";
-import { DataStreamRecipe, DataStreamType, UnitBase, UnitValue } from "./recipe";
+import { DataStreamRecipe, DataStreamType, UnitDetails } from "./recipe";
 import { Params } from "@angular/router";
 import { Observable, of, switchMap, tap } from "rxjs";
 import { rxResource } from "@angular/core/rxjs-interop";
@@ -9,34 +9,33 @@ import { RasterData } from "../leaflet/rasterData";
 import { StationMetadataRetreiver } from "../../services/stations/station-metadata-retreiver";
 import { HCDPStationDataManager, RawStationData, StationValue } from "./stations";
 import { DataStateController } from "./stateController";
-import { UnitTranslations } from "../../services/unitHandlers/unit-translations";
-import { UnitData } from "./dataset";
+import { UnitHandler } from "./units";
 import { Statistics } from "../general/stats";
+import * as Comlink from "comlink";
 
 export class DataStreamManager {
   private requestManager = inject(ApiHandler);
   private workerInterconnect = inject(WorkerInterconnect);
   private injector = inject(Injector);
   private stationMetadata = inject(StationMetadataRetreiver);
-  private unitHandler = inject(UnitTranslations);
 
   private _streamMap: Record<string, StreamData>;
   private _streamParams: Record<string, Signal<Params | undefined>>;
   private _datasetParams: Record<string, string>;
   private _stateController: DataStateController;
+  private _unitHandler: UnitHandler;
   private _universalParams: Set<string>;
 
-
-  constructor(datasetParams: Record<string, string>, streams: DataStreamRecipe[], stateController: DataStateController, unitData: UnitData) {
+  constructor(datasetParams: Record<string, string>, streams: DataStreamRecipe[], stateController: DataStateController, unitHandler: UnitHandler) {
     this._datasetParams = datasetParams;
     this._streamParams = {};
-
     this._stateController = stateController;
+    this._unitHandler = unitHandler;
 
-    this.createStreams(streams, unitData);
+    this.createStreams(streams);
   }
 
-  private createStreams(streams: DataStreamRecipe[], unitData: UnitData) {
+  private createStreams(streams: DataStreamRecipe[]) {
     let universalParams: Set<string> | null = null;
     this._streamMap = {};
     for(let recipe of streams) {
@@ -53,11 +52,11 @@ export class DataStreamManager {
       let resource = null;
       switch(type) {
         case "stations": {
-          resource = this.createStationStream(id, bind, staticParams, unitData);
+          resource = this.createStationStream(id, bind, staticParams);
           break;
         }
         case "raster": {
-          resource = this.createRasterStream(id, bind, staticParams, unitData);
+          resource = this.createRasterStream(id, bind, staticParams);
           break;
         }
         case "text": {
@@ -68,7 +67,7 @@ export class DataStreamManager {
       this._streamMap[id] = {
         type,
         stream: resource,
-        units: unitData.units
+        units: this._unitHandler.unit
       };
     }
     this._universalParams = universalParams ?? new Set<string>();
@@ -81,18 +80,19 @@ export class DataStreamManager {
   // Overload no transform, return T
   private setupResource<T>(id: string, endpoint: string, triggers: string[], options?: HttpOptions): ResourceRef<T | undefined>;
   private setupResource<T, R = T>(id: string, endpoint: string, triggers: string[], options?: HttpOptions, transform?: (data: T, localDeps?: any) => R | Promise<R>, localDepsSignal?: Signal<any>): ResourceRef<R | T | undefined> {
-    
     let cachedRawData: T | null = null;
-    let lastHttpParamsStr = '';
+    let lastHttpParamsStr = "";
 
     const streamParamsSignal = computed<Params | undefined>(() => {
       const baseOptions = options ?? {};
       const staticParams = baseOptions.params ?? {};
       const mergedParams: Params = { ...this._datasetParams, ...staticParams };
-      
+
       for(let param of triggers) {
         const state = this._stateController.getControl(param);
-        if(!state) return undefined; 
+        if(!state) {
+          return undefined;
+        }
         mergedParams[param] = state.stringValue;
       }
       return mergedParams;
@@ -104,13 +104,15 @@ export class DataStreamManager {
 
     const requestSignal = computed(() => {
       const params = streamParamsSignal();
-      if(!params) return undefined;
+      if(!params) {
+        return undefined;
+      }
 
       const localDeps = localDepsSignal ? localDepsSignal() : undefined;
 
       const baseOptions = options ?? {};
       const finalOptions = { ...baseOptions, params };
-      
+
       return { endpoint, options: finalOptions, localDeps };
     }, {
       equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -121,9 +123,9 @@ export class DataStreamManager {
       params: () => requestSignal(),
       stream: ({ params: source }) => {
         const currentHttpParamsStr = JSON.stringify({ e: source.endpoint, o: source.options });
-        
+
         let data$: Observable<T>;
-        
+
         // cache layer: if HTTP params match, skip the network and use the cached data
         if(cachedRawData !== null && currentHttpParamsStr === lastHttpParamsStr) {
           data$ = of(cachedRawData);
@@ -149,13 +151,6 @@ export class DataStreamManager {
         );
       }
     });
-  }
-
-  private checkConvert(convertFrom: UnitBase | undefined, targetUnit: string) {
-    if(convertFrom && convertFrom !== targetUnit) {
-      return (value: number) => this.unitHandler.convert(convertFrom, targetUnit, value);
-    }
-    return undefined;
   }
 
   private getRasterStats(indexedValues: [number, number][]): Statistics {
@@ -197,58 +192,69 @@ export class DataStreamManager {
       max,
       mean,
       stddev
-    }
+    };
   }
 
-  private createRasterStream(id: string, triggers: string[], staticParams: Params, unitData: UnitData) {
+  private createRasterStream(id: string, triggers: string[], staticParams: Params) {
     return this.setupResource<ArrayBuffer, RasterData | null>(
-      id, 
-      "/raster", 
-      triggers, 
-      { params: { returnEmptyNotFound: true, ...staticParams }, responseType: "arraybuffer" }, 
-      async (data: ArrayBuffer, currentUnit?: UnitValue) => {
+      id,
+      "/raster",
+      triggers,
+      { params: { returnEmptyNotFound: true, ...staticParams }, responseType: "arraybuffer" },
+      async (data: ArrayBuffer) => {
+        if(!data || data.byteLength < 8) {
+          console.warn(`Received empty or truncated GeoTIFF response (${data?.byteLength ?? 0} bytes).`);
+          return null;
+        }
         // copy data instead of mutating raw data for caching purposes
         let bufferCopy = data.slice(0);
-        let processedGeotiff = await this.workerInterconnect.workerApi.processArrayBufferGeotiffData(bufferCopy, -3.3999999521443642e+38, [0], [0]);
-        
+        let processedGeotiff = await this.workerInterconnect.workerApi.processArrayBufferGeotiffData(
+          Comlink.transfer(bufferCopy, [bufferCopy]),
+          -3.3999999521443642e+38,
+          [0],
+          [0]
+        );
+
         if(processedGeotiff) {
           let imageData = processedGeotiff[0];
           let convertedValues = imageData.bands[0];
 
-          let conversion = currentUnit ? this.checkConvert(unitData.convertFrom, currentUnit.id) : undefined;
-          
-          if(conversion) {
-            convertedValues = convertedValues.map((indexedValue: [number, number]) => {
-              let convertedValue = conversion!(indexedValue[1]);
-              return [indexedValue[0], convertedValue];
+          if(this._unitHandler.shouldConvert() && convertedValues.length > 0) {
+            let rawValues = convertedValues.map((indexedValue: [number, number]) => indexedValue[1]);
+            let displayValues = this._unitHandler.convertToDisplay(rawValues);
+            convertedValues = convertedValues.map((indexedValue: [number, number], index: number) => {
+              return [indexedValue[0], displayValues[index]];
             });
           }
 
           let stats = this.getRasterStats(convertedValues);
-          
+
           let rasterData = new RasterData(convertedValues, imageData.header, stats);
           return rasterData;
         }
         return processedGeotiff;
       },
-      unitData.units
+      this._unitHandler.unit
     );
   }
 
-  private createStationStream(id: string, triggers: string[], staticParams: Params, unitData: UnitData) {
+  private createStationStream(id: string, triggers: string[], staticParams: Params) {
     return this.setupResource<RawStationData<StationValue>[], HCDPStationDataManager>(
-      id, 
-      "/stations/value", 
-      triggers, 
-      { params: staticParams }, 
-      async (data: RawStationData<StationValue>[], currentUnit?: UnitValue) => {
+      id,
+      "/stations/value",
+      triggers,
+      { params: staticParams },
+      async (data: RawStationData<StationValue>[]) => {
         let metadata = await this.stationMetadata.getMetadata();
-        let conversion = currentUnit ? this.checkConvert(unitData.convertFrom, currentUnit.id) : undefined;
-        let processedData = data.map((item: RawStationData<StationValue>) => {
+        let convertedValues = this._unitHandler.shouldConvert() && data.length > 0
+          ? this._unitHandler.convertToDisplay(data.map((item: RawStationData<StationValue>) => item.value.value))
+          : null;
+
+        let processedData = data.map((item: RawStationData<StationValue>, index: number) => {
           // copy data instead of mutating raw data for caching purposes
-          let dataBody = { ...item.value }; 
-          if(conversion) {
-            dataBody.value = conversion(dataBody.value);
+          let dataBody = { ...item.value };
+          if(convertedValues) {
+            dataBody.value = convertedValues[index];
           }
           return dataBody;
         });
@@ -256,15 +262,15 @@ export class DataStreamManager {
         let stationData = new HCDPStationDataManager(metadata, processedData);
         return stationData;
       },
-      unitData.units
+      this._unitHandler.unit
     );
   }
 
   private createTextStream(id: string, triggers: string[], staticParams: Params) {
     return this.setupResource<string>(
-      id, 
+      id,
       "/files/production/retrieve",
-      triggers, 
+      triggers,
       { params: staticParams, responseType: "text" }
     );
   }
@@ -302,10 +308,10 @@ export class DataStreamManager {
   public getStreamType(id: string) {
     return this._streamMap[id]?.type;
   }
-  
+
   public getStream(id: string) {
     return this._streamMap[id]?.stream;
-  } 
+  }
 
   public getStreamParams(id: string) {
     return this._streamParams[id];
@@ -320,5 +326,5 @@ export class DataStreamManager {
 export interface StreamData {
   type: DataStreamType,
   stream: ResourceRef<any>,
-  units: Signal<UnitValue>
+  units: Signal<UnitDetails>
 }

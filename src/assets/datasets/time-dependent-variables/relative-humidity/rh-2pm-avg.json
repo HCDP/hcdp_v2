@@ -1,0 +1,260 @@
+{
+  "id": "rh-2pm-avg",
+  "label": "Daily 2:00 PM Average Relative Humidity",
+  "datatypeLabel": "Relative Humidity",
+  "description": "These maps represent the relative humidity averaged from 1:00 PM to 1:59 PM each day from January 2002 to the present. Relative humidity is estimated using a regression spline model of station observations of dew point temperature predicted by elevation and gridded maximum daily temperature.",
+  "layout": {
+    "schema": "timeseries",
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "day",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "stations",
+            "type": "stations",
+            "bind": [
+              "date",
+              "fill"
+            ],
+            "staticParams": {}
+          },
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          },
+          {
+            "id": "metadata",
+            "type": "text",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "file": "metadata"
+            }
+          }
+        ],
+        "detailBlocks": [
+          {
+            "label": "Metadata",
+            "sourceType": "stream",
+            "source": "metadata"
+          }
+        ],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "relative_humidity",
+          "period": "day"
+        },
+        "units": {
+          "units": [
+            {
+              "id": "percent",
+              "name": "Percent",
+              "shortName": "%",
+              "range": {
+                "standard": [
+                  0,
+                  100
+                ],
+                "limits": [
+                  0,
+                  100
+                ]
+              },
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "fill": "partial"
+          },
+          "controls": [
+            {
+              "id": "fill",
+              "label": "Station Fill",
+              "description": "The type of processing the station data goes through. Data maps are generated using partially filled station data.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "partial",
+                  "label": "Partial Filled",
+                  "description": "This data has undergone QA/QC processing. Some missing/removed station values may be filled using statistical techniques to estimate the value for that station. These values are used to generate the gridded data maps."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "stations",
+            "label": "Station Data"
+          },
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          },
+          "txt": {
+            "label": "Text",
+            "ext": ".txt",
+            "description": "A plaintext file."
+          },
+          "csv": {
+            "label": "Comma-Separated Values",
+            "ext": ".csv",
+            "description": "A text-based file with data separated by commas."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              },
+              {
+                "id": "units_rasters",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "percent"
+                ],
+                "values": [
+                  {
+                    "id": "percent",
+                    "label": "%",
+                    "description": "Values in percent."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Relative Humidity Map",
+                "description": "A gridded relative humidity map representing estimated relative humidity percentages over the state of Hawaiʻi.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "metadata",
+                "fileTag": "metadata",
+                "label": "Metadata and Error Metrics",
+                "description": "Gridded map product metadata and error metrics.",
+                "fileType": "txt",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          },
+          {
+            "properties": [
+              {
+                "id": "extent_stations",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "units_stations",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "percent"
+                ],
+                "values": [
+                  {
+                    "id": "percent",
+                    "label": "%",
+                    "description": "Values in percent."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "station_data_partial",
+                "fileTag": "station_data",
+                "label": "Partial Filled Station Data",
+                "description": "Processed station data including each station's metadata and values over a period of time.",
+                "fileType": "csv",
+                "requires": [],
+                "fileParams": {
+                  "fill": "partial"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

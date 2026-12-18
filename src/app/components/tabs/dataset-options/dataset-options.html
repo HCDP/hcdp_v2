@@ -1,6 +1,9 @@
 <div class="controls-container">
+  <div class="control-wrapper">
+    <button matButton="filled" (click)="scaleService.openConfig($event)"><mat-icon>settings</mat-icon>Configure Map Scale</button>
+  </div>
+
   @for(control of controls(); track control.id) {
-    
     <div class="control-wrapper">
       <div class="property-info">
         <span class="property-label">{{ control.label }}</span>
@@ -27,7 +30,7 @@
                     [value]="option"
                     [selected]="control.value() === option"
                     (selectionChange)="$event.selected ? control.value.set(option) : (control.value() === option ? $event.source.select() : null)">
-                    {{ option.name }} ({{ option.shortName }})
+                    {{ option.name }} @if(option.shortName){({{ option.shortName }})}
                   </mat-chip-option> 
                 }
                 @else {

@@ -1,0 +1,184 @@
+{
+  "id": "ignition-probability-forecast",
+  "label": "Wildfire Potential Index Forecast",
+  "datatypeLabel": "Wildfire Potential Index",
+  "description": "The daily Wildfire Potential Index is extended to a 1-, 2-, and 3-day forecast using a Long Short-Term Memory (LSTM) model. The forecast maps represent the same metrics as the daily version but for up to three days ahead of the selected date.",
+  "layout": {
+    "schema": "timeseries",
+    "warnings": {
+      "experimental": true,
+      "usage": "The Wildfire Potential Index product shows the daily probability of large (8+ acre) fire ignitions based on current and past climate. <b>High probability does not guarantee a fire, and low probability does not rule one out</b>. Consult local fire officials for hazard and risk guidance. The authors bear no responsibility for the quality of results and their application. Hence, the authors cannot be held liable for any errors, damages, or unintended consequences that may arise from the application of this material.  See data use <a href=\"https://creativecommons.org/licenses/by-nc-nd/4.0/\" target=\"blank\">Attribution-NonCommercial-NoDerivatives 4.0 International License</a>"
+    },
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "day",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date",
+              "lead"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "ignition_probability",
+          "period": "day"
+        },
+        "units": {
+          "units": [
+            {
+              "id": "probability",
+              "name": "Unitless",
+              "shortName": "",
+              "range": {
+                "standard": [
+                  0,
+                  1
+                ],
+                "limits": [
+                  0,
+                  1
+                ]
+              },
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "lead": "lead01"
+          },
+          "controls": [
+            {
+              "id": "lead",
+              "label": "Prediction Lead Time",
+              "description": "The lead time for future condition predictions. Higher lead times indicate future predictions from the date with the lead number indicating the number of periods after the date being predicted. These are predictions made on the current date and may not exactly mirror the computed values for the date being predicted.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "lead01",
+                  "label": "Lead 1",
+                  "description": "Predicted values for the current date +1 day."
+                },
+                {
+                  "id": "lead02",
+                  "label": "Lead 2",
+                  "description": "Predicted values for the current date +2 days."
+                },
+                {
+                  "id": "lead03",
+                  "label": "Lead 3",
+                  "description": "Predicted values for the current date +3 days."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map_lead01",
+                "fileTag": "data_map",
+                "label": "Wildfire Potential Index Map (Lead 1)",
+                "description": "Predicted Wildfire Potential Index map for the selected date +1 day.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {
+                  "lead": "lead01"
+                }
+              },
+              {
+                "id": "data_map_lead02",
+                "fileTag": "data_map",
+                "label": "Wildfire Potential Index Map (Lead 2)",
+                "description": "Predicted Wildfire Potential Index map for the selected date +2 days.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {
+                  "lead": "lead02"
+                }
+              },
+              {
+                "id": "data_map_lead03",
+                "fileTag": "data_map",
+                "label": "Wildfire Potential Index Map (Lead 3)",
+                "description": "Predicted Wildfire Potential Index map for the selected date +3 days.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {
+                  "lead": "lead03"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "id": "spi-36-month",
+  "label": "36-Month Standardized Precipitation Index (SPI-36)",
+  "datatypeLabel": "36-Month Standardized Precipitation Index (SPI-36)",
+  "description": "Standardized Precipitation Index (SPI) is a precipitation-based drought product. SPI-36 represents a 36-month timescale and is useful for assessing long-term conditions. Negative SPI values indicate drier-than-normal conditions, with values below -1.0 suggesting moderate to severe drought. Positive values reflect wetter-than-normal conditions.",
+  "layout": {
+    "schema": "timeseries",
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "month",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "spi",
+          "period": "month",
+          "timescale": "timescale036"
+        },
+        "units": {
+          "units": [
+            {
+              "id": "spi",
+              "name": "Unitless",
+              "shortName": "",
+              "range": {
+                "standard": [
+                  -3,
+                  3
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "diverging"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {},
+          "controls": []
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "SPI Map",
+                "description": "A gridded standardized precipitation index (SPI) map representing a drought index based solely on rainfall data. It is calculated by fitting a gamma probability distribution to long-term precipitation records and standardizing the results.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

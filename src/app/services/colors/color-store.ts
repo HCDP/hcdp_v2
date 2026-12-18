@@ -1,11 +1,17 @@
-import { Injectable } from '@angular/core';
+import { Service } from '@angular/core';
 import { ColorScale } from '../../models/leaflet/colors';
+import { ColorPalette } from '../../models/datasets/recipe';
 import chroma from "chroma-js";
 
-@Injectable({
-  providedIn: 'root',
-})
+export type ColorScheme = "viridis" | "monochromatic" | "nwsRadar" | "turbo" | "diverging" | "increasing";
+
+@Service()
 export class ColorStore {
+  private static readonly PALETTE_COLOR_SCHEMES: Record<ColorPalette, readonly ColorScheme[]> = {
+    diverging: ["diverging"],
+    sequential: ["viridis", "monochromatic", "nwsRadar", "turbo"],
+    increasing: ["increasing"]
+  };
 
   private colorSchemeMap: Record<ColorScheme, (range: [number, number], reverse: boolean, domainTranslation: (value: number) => number, scaleTranslation: (value: number) => number) => ColorScale> = {
     viridis: this.generateViridisColorScale.bind(this),
@@ -25,6 +31,9 @@ export class ColorStore {
     increasing: "Increasing"
   };
 
+  public getPaletteColorSchemes(palette: ColorPalette): ColorScheme[] {
+    return [...ColorStore.PALETTE_COLOR_SCHEMES[palette]];
+  }
 
   public getColorScale(id: ColorScheme, range: [number, number], reverse: boolean = false, domainTranslation: (value: number) => number = (value: number) => value, scaleTranslation: (value: number) => number = (value: number) => value) {
     return this.colorSchemeMap[id](range, reverse, domainTranslation, scaleTranslation);
@@ -215,8 +224,7 @@ export class ColorStore {
     let scaledRange = this.getRange(range, scaleTranslation);
 
     let colors = [
-      "#800026", "#bd0026", "#e31a1c", 
-      "#fc4e2a", "#fd8d3c", "#ffeda0"
+      "#ffeda0", "#fd8d3c", "#fc4e2a", "#e31a1c", "#bd0026", "#800026"
     ];
     if(reverse) {
       colors = colors.reverse();
@@ -236,4 +244,3 @@ export class ColorStore {
 }
 
 
-export type ColorScheme = "viridis" | "monochromatic" | "nwsRadar" | "turbo" | "diverging" | "increasing";

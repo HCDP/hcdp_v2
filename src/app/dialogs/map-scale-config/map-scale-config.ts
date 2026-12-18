@@ -1,18 +1,18 @@
-import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
-import { DataRangeType, MapState, ScaleConfigurationData } from '../../models/datasets/mapState';
-import { ColorScheme, ColorStore } from '../../services/colors/color-store';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatRadioModule } from '@angular/material/radio';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { ColorScaleDisplay } from '../../components/controls/leaflet/color-scale-display/color-scale-display';
+import { Component, inject, signal, computed, ChangeDetectionStrategy } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from "@angular/material/dialog";
+import { DataRangeType, MapState, ScaleConfigurationData } from "../../models/datasets/mapState";
+import { ColorScheme, ColorStore } from "../../services/colors/color-store";
+import { MatButtonModule } from "@angular/material/button";
+import { MatFormFieldModule } from "@angular/material/form-field";
+import { MatInputModule } from "@angular/material/input";
+import { MatSelectModule } from "@angular/material/select";
+import { MatRadioModule } from "@angular/material/radio";
+import { MatCheckboxModule } from "@angular/material/checkbox";
+import { ColorScaleDisplay } from "../../components/controls/leaflet/color-scale-display/color-scale-display";
 
 @Component({
-  selector: 'app-map-scale-config',
+  selector: "app-map-scale-config",
   standalone: true,
   imports: [
     CommonModule,
@@ -25,9 +25,9 @@ import { ColorScaleDisplay } from '../../components/controls/leaflet/color-scale
     MatCheckboxModule,
     ColorScaleDisplay
   ],
-  templateUrl: './map-scale-config.html',
+  templateUrl: "./map-scale-config.html",
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: './map-scale-config.scss'
+  styleUrl: "./map-scale-config.scss"
 })
 export class MapScaleConfig {
   private dialogRef = inject(MatDialogRef<MapScaleConfig>);
@@ -44,11 +44,11 @@ export class MapScaleConfig {
   usePseudoLog = signal<boolean>(this.mapState.usePseudoLog);
   reverseColorScale = signal<boolean>(this.mapState.reverseColorScale);
 
-  lockMin = signal<boolean>(this.mapState.config.range[0] === null);
-  lockMax = signal<boolean>(this.mapState.config.range[1] === null);
+  lockMin = signal<boolean>(this.mapState.lockBounds[0]);
+  lockMax = signal<boolean>(this.mapState.lockBounds[1]);
 
-  customLow = signal<number>(this.mapState.config.range[0] ?? this.mapRange[0]);
-  customHigh = signal<number>(this.mapState.config.range[1] ?? this.mapRange[1]);
+  customLow = signal<number>(this.mapState.customRange[0]);
+  customHigh = signal<number>(this.mapState.customRange[1]);
 
   colorScale = computed(() => {
     let range: [number, number];
@@ -56,7 +56,7 @@ export class MapScaleConfig {
       range = this.mapState.standardRange;
     }
     else if(this.activePreset() === "extreme") {
-      range = this.mapState.extremeRange!;
+      range = this.mapState.extremeRange ?? this.mapState.standardRange;
     }
     else {
       range = [this.customRangeLow, this.customRangeHigh];
@@ -67,11 +67,11 @@ export class MapScaleConfig {
   });
 
   get customRangeLow() {
-    return this.lockMin() ? this.mapRange[0] : this.customLow();
+    return (this.lockMin() && this.mapRange) ? this.mapRange[0] : this.customLow();
   }
 
   get customRangeHigh() {
-    return this.lockMax() ? this.mapRange[1] : this.customHigh();
+    return (this.lockMax() && this.mapRange) ? this.mapRange[1] : this.customHigh();
   }
 
   setPreset(preset: DataRangeType) {
@@ -80,7 +80,7 @@ export class MapScaleConfig {
 
   updateCustomLow(event: Event) {
     const input = event.target as HTMLInputElement;
-    let value = parseFloat(input.value);
+    let value = Math.round((parseFloat(input.value) + Number.EPSILON) * 100) / 100;
     if(isNaN(value)) {
       value = this.mapState.standardRange[0];
     }
@@ -88,7 +88,7 @@ export class MapScaleConfig {
     if(bound !== null) {
       value = Math.max(value, bound);
     }
-     // make sure value is below the high value
+    // make sure value is below the high value
     value = Math.min(value, this.customRangeHigh);
     // update the signal state
     this.customLow.set(value);
@@ -98,7 +98,7 @@ export class MapScaleConfig {
 
   updateCustomHigh(event: Event) {
     const input = event.target as HTMLInputElement;
-    let value = parseFloat(input.value);
+    let value = Math.round((parseFloat(input.value) + Number.EPSILON) * 100) / 100;
     if(isNaN(value)) {
       value = this.mapState.standardRange[1];
     }
@@ -117,10 +117,11 @@ export class MapScaleConfig {
   saveAndClose() {
     const newConfig: ScaleConfigurationData = {
       color: this.selectedScheme(),
-      reverse: this.reverseColorScale(), 
+      reverse: this.reverseColorScale(),
       usePseudoLog: this.usePseudoLog(),
       dataRangeType: this.activePreset(),
-      range: [this.lockMin() ? null : this.customLow(), this.lockMax() ? null : this.customHigh()]
+      lockBounds: [this.lockMin(), this.lockMax()],
+      range: [this.customLow(), this.customHigh()]
     };
     this.dialogData.state.config = newConfig;
 
@@ -135,6 +136,6 @@ export class MapScaleConfig {
 }
 
 interface MapScaleConfigData {
-  state: MapState,
-  mapRange: [number, number]
+  state: MapState;
+  mapRange?: [number, number];
 }

@@ -1,14 +1,14 @@
-import { Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { environment } from '../../../environments/environment';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class AssetManager {
+  private domSanitizer = inject(DomSanitizer);
+
   private assetBase: string;
 
-  constructor(private domSanitizer: DomSanitizer) {
+  constructor() {
     this.assetBase = `${environment.assetBaseUrl}assets/`;
   }
 

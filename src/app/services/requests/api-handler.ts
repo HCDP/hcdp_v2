@@ -1,12 +1,10 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { Configuration } from '../configuration/configuration';
-import { HttpHeaders, HttpClient, HttpResponse, HttpEvent } from '@angular/common/http';
-import { Observable, retry, Subscriber } from "rxjs";
+import { HttpHeaders, HttpClient, HttpResponse, HttpEvent, HttpErrorResponse } from "@angular/common/http";
+import { Observable, retry, Subscriber, throwError, timer } from "rxjs";
 import { Params } from '@angular/router';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ApiHandler {
   private http = inject(HttpClient);
 
@@ -30,6 +28,16 @@ export class ApiHandler {
     return `${this.url}/${path}`;
   }
 
+  private retryDelay(error: any, retryCount: number) {
+    if(error instanceof HttpErrorResponse) {
+      const status = error.status;
+      if(status >= 400 && status < 500 && status !== 408 && status !== 429) {
+        return throwError(() => error);
+      }
+    }
+    return timer(Math.min(500 * Math.pow(2, retryCount - 1), 4000));
+  }
+
 
   public get<T>(endpoint: string, options: HttpOptions & { observe: 'events' }): Observable<HttpEvent<T>>;
   public get<T>(endpoint: string, options: HttpOptions & { observe: 'response' }): Observable<HttpResponse<T>>;
@@ -49,7 +57,10 @@ export class ApiHandler {
     updatedOptions.headers = mergedHeaders;
 
     let request: Observable<any> = this.http.get<T>(this.buildUrl(endpoint), updatedOptions as any).pipe(
-      retry(3)
+      retry({
+        count: 3,
+        delay: (error, retryCount) => this.retryDelay(error, retryCount)
+      })
     );
 
     if(options.abortSignal) {
@@ -95,28 +106,29 @@ export class ApiHandler {
     }
     updatedOptions.headers = mergedHeaders;
 
-    let request: Observable<any> = this.http.post<T>(this.buildUrl(endpoint), body, updatedOptions as any).pipe(
-      retry(3)
+    let request: Observable<any> = this.http.get<T>(this.buildUrl(endpoint), updatedOptions as any).pipe(
+      retry({
+        count: 3,
+        delay: (error, retryCount) => this.retryDelay(error, retryCount)
+      })
     );
 
     if(options.abortSignal) {
+      const innerRequest = request;
+
       request = new Observable<T>((subscriber: Subscriber<T>) => {
-        // Reject immediately if aborted before the request even fires
-        if (options.abortSignal!.aborted) {
-          subscriber.error(new DOMException('Aborted', 'AbortError'));
+        if(options.abortSignal!.aborted) {
+          subscriber.error(new DOMException("Aborted", "AbortError"));
           return;
         }
 
-        // Listener to force the Observable to error out if the signal fires
-        const abortListener = () => subscriber.error(new DOMException('Aborted', 'AbortError'));
-        options.abortSignal!.addEventListener('abort', abortListener, { once: true });
+        const abortListener = () => subscriber.error(new DOMException("Aborted", "AbortError"));
+        options.abortSignal!.addEventListener("abort", abortListener, { once: true });
 
-        // Subscribe to the actual HttpClient request
-        const subscription = request.subscribe(subscriber);
+        const subscription = innerRequest.subscribe(subscriber);
 
-        // Cleanup the listener when the HTTP request finishes naturally
         subscription.add(() => {
-          options.abortSignal!.removeEventListener('abort', abortListener);
+          options.abortSignal!.removeEventListener("abort", abortListener);
         });
 
         return subscription;

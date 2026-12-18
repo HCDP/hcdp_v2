@@ -1,10 +1,8 @@
 import * as Comlink from 'comlink';
-import { Injectable } from '@angular/core';
+import { Service } from '@angular/core';
 import type { GeoTiffWorkerApi } from '../../workers/geotiff.worker';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class WorkerInterconnect {
   workerApi: Comlink.Remote<GeoTiffWorkerApi>;
 

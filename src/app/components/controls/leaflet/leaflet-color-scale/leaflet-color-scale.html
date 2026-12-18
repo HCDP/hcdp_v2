@@ -1,14 +1,13 @@
-
 <div #legendContainer class="color-scale-container leaflet-bar leaflet-control">
-  <button mat-icon-button class="color-scale-config-btn" (click)="openConfig($event)">
+  <button mat-icon-button class="color-scale-config-btn" (click)="scaleService.openConfig($event)">
     <mat-icon>settings</mat-icon>
   </button>
   <div class="scale-header">
-    {{label()}}
+    {{ label() }}
   </div>
   <div class="scale-body">
-    @if(activeScaleObj()) {
-      <app-color-scale-display [colorScale]="activeScaleObj()!"></app-color-scale-display>
+    @if(scaleService.activeScale(); as scale) {
+      <app-color-scale-display [colorScale]="scale"></app-color-scale-display>
     }
   </div>
 </div>

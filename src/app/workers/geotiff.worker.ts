@@ -62,9 +62,11 @@ async function processArrayBufferGeotiffData(buffer: ArrayBuffer, customNoData?:
       let bandMap: Bands = {};
       
       //package data
-      for(let band of bands) {
+      for(let i = 0; i < bands.length; i++) {
+        let band = bands[i];
         let dataAcc: number = 0;
-        let raster: geotiff.TypedArray = <geotiff.TypedArray>rasters[band];
+        let rasterIndex = readOptions ? i : band;
+        let raster: geotiff.TypedArray = <geotiff.TypedArray>rasters[rasterIndex];
         if(raster == undefined) {
           console.warn(`Could not find band: ${band}. Skipping...`);
           continue;

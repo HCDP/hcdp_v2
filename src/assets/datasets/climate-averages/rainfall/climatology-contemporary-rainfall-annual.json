@@ -1,0 +1,145 @@
+{
+  "id": "climatology-contemporary-rainfall-annual",
+  "label": "Contemporary Annual Average Rainfall",
+  "datatypeLabel": "Rainfall",
+  "description": "Annual rainfall maps averaged over the 30-year contemporary climatological period from 1991 to 2020.",
+  "layout": {
+    "schema": "static",
+    "data": {
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "period"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "contemporary_climatology",
+          "variable": "rainfall",
+          "mean_type": "mean_30yr_annual"
+        },
+        "units": {
+          "convertFrom": "mm",
+          "units": [
+            {
+              "id": "mm",
+              "name": "Millimeters",
+              "shortName": "mm",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  0,
+                  10000
+                ],
+                "limits": [
+                  0,
+                  null
+                ]
+              },
+              "palette": "sequential"
+            },
+            {
+              "id": "in",
+              "name": "Inches",
+              "shortName": "in",
+              "system": "usc",
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "period": "1991-2020"
+          },
+          "controls": [
+            {
+              "id": "period",
+              "label": "Data Period",
+              "description": "The time period over which month-year maps were averaged to create the map.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "1991-2020",
+                  "label": "1991-2020",
+                  "description": "30-year climatology averaged over the years 1991-2020."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "period_rasters",
+                "fieldTag": "period",
+                "label": "Data Period",
+                "description": "The time period over which month-year maps were averaged to create the map.",
+                "defaults": [
+                  "1991-2020"
+                ],
+                "values": [
+                  {
+                    "id": "1991-2020",
+                    "label": "1991-2020",
+                    "description": "30-year climatology averaged over the years 1991-2020."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Rainfall Map",
+                "description": "A gridded map displaying the average estimated rainfall over the selected time period.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

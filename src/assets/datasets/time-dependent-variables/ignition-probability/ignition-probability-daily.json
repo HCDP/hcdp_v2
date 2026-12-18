@@ -1,0 +1,139 @@
+{
+  "id": "ignition-probability-daily",
+  "label": "Daily Wildfire Potential Index",
+  "datatypeLabel": "Wildfire Potential Index",
+  "description": "The Wildfire Potential Index represents the probability that a wildfire exceeding 8 acres of burn area will occur as a result of an ignition. These probabilities are computed using a random forest model which uses climate (maximum temperature, relative humidity, antecedent rainfall) and land cover (Normalized Difference Vegetation Index, fractional land cover) variables to estimate the likelihood of large fire development based on the current environmental conditions. (For method details, see Thi Kieu Tran et al. 2026.)",
+  "layout": {
+    "schema": "timeseries",
+    "warnings": {
+      "experimental": true,
+      "usage": "The Wildfire Potential Index product shows the daily probability of large (8+ acre) fire ignitions based on current and past climate. <b>High probability does not guarantee a fire, and low probability does not rule one out</b>. Consult local fire officials for hazard and risk guidance. The authors bear no responsibility for the quality of results and their application. Hence, the authors cannot be held liable for any errors, damages, or unintended consequences that may arise from the application of this material.  See data use <a href=\"https://creativecommons.org/licenses/by-nc-nd/4.0/\" target=\"blank\">Attribution-NonCommercial-NoDerivatives 4.0 International License</a>"
+    },
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "day",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "ignition_probability",
+          "period": "day",
+          "lead": "lead00"
+        },
+        "units": {
+          "units": [
+            {
+              "id": "probability",
+              "name": "Unitless",
+              "shortName": "",
+              "range": {
+                "standard": [
+                  0,
+                  1
+                ],
+                "limits": [
+                  0,
+                  1
+                ]
+              },
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {},
+          "controls": []
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          },
+          "txt": {
+            "label": "Text",
+            "ext": ".txt",
+            "description": "A plaintext file."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Wildfire Potential Index Map",
+                "description": "A gridded Wildfire Potential Index map representing the likelihood of large (8+ acre) fire development based on current and past climate conditions over the state of Hawaiʻi.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

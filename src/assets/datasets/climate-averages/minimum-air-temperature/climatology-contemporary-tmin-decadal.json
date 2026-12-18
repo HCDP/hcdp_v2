@@ -1,0 +1,170 @@
+{
+  "id": "climatology-contemporary-tmin-decadal",
+  "label": "Contemporary Decadal Average Minimum Air Temperature",
+  "datatypeLabel": "Minimum Temperature",
+  "description": "10-year average of minimum temperature for each decade within the contemporary climatological period from 1991 to 2020.",
+  "layout": {
+    "schema": "static",
+    "data": {
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "period"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "contemporary_climatology",
+          "variable": "air_temperature",
+          "mean_type": "mean_annual_decadal",
+          "aggregation": "min"
+        },
+        "units": {
+          "convertFrom": "tempC",
+          "units": [
+            {
+              "id": "tempC",
+              "name": "Celsius",
+              "shortName": "°C",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -10,
+                  35
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            },
+            {
+              "id": "tempF",
+              "name": "Fahrenheit",
+              "shortName": "°F",
+              "system": "usc",
+              "palette": "sequential",
+              "reverseColors": true
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "period": "1991-2000"
+          },
+          "controls": [
+            {
+              "id": "period",
+              "label": "Data Period",
+              "description": "The time period over which month-year maps were averaged to create the map.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "1991-2000",
+                  "label": "1991-2000",
+                  "description": "Annual maps averaged over the 1991-2000 decade."
+                },
+                {
+                  "id": "2001-2010",
+                  "label": "2001-2010",
+                  "description": "Annual maps averaged over the 2001-2010 decade."
+                },
+                {
+                  "id": "2011-2020",
+                  "label": "2011-2020",
+                  "description": "Annual maps averaged over the 2011-2020 decade."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "period_rasters",
+                "fieldTag": "period",
+                "label": "Data Period",
+                "description": "The time period over which month-year maps were averaged to create the map.",
+                "defaults": [
+                  "1991-2000",
+                  "2001-2010",
+                  "2011-2020"
+                ],
+                "values": [
+                  {
+                    "id": "1991-2000",
+                    "label": "1991-2000",
+                    "description": "Annual maps averaged over the 1991-2000 decade."
+                  },
+                  {
+                    "id": "2001-2010",
+                    "label": "2001-2010",
+                    "description": "Annual maps averaged over the 2001-2010 decade."
+                  },
+                  {
+                    "id": "2011-2020",
+                    "label": "2011-2020",
+                    "description": "Annual maps averaged over the 2011-2020 decade."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Temperature Map",
+                "description": "A gridded map displaying the average estimated temperature over the selected time period.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,8 +1,7 @@
-import { effect, inject } from "@angular/core";
-import { ColorScheme } from "../../services/colors/color-store";
-import { DataRange, MapLayers } from "./recipe";
-import { UnitTranslations } from "../../services/unitHandlers/unit-translations";
-import { UnitData } from "./dataset";
+import { inject, linkedSignal, signal, WritableSignal } from "@angular/core";
+import { ColorScheme, ColorStore } from "../../services/colors/color-store";
+import { LayerData, UnitDetails } from "./recipe";
+import { RangeHandler, UnitHandler } from "./units";
 
 export type DataRangeType = "standard" | "extreme" | "custom";
 
@@ -11,80 +10,107 @@ export interface ScaleConfigurationData {
   reverse: boolean;
   usePseudoLog: boolean;
   dataRangeType: DataRangeType;
-  range: [number | null, number | null];
+  lockBounds: [boolean, boolean];
+  range: [number, number];
 }
 
-interface MapStateData {
-  opacity: number;
-  config: ScaleConfigurationData;
-}
+type InternalScaleConfig = Omit<ScaleConfigurationData, "range">;
 
 export class MapState {
-  private unitHandler = inject(UnitTranslations);
+  private colorStore = inject(ColorStore);
 
-  private _layers: MapLayers;
-  private _state: MapStateData;
-  private _adjustedRanges: DataRange;
+  private _layers: LayerData[];
+  private _rangeHandler: RangeHandler;
+  private _unitHandler: UnitHandler;
+  private _opacity: WritableSignal<number>;
+  private _config: WritableSignal<InternalScaleConfig>;
 
-  constructor(layers: MapLayers, unitData: UnitData) {
-    this._state = {
-      opacity: 75,
-      config: {
-        color: layers.defaultColor,
-        reverse: false,
-        usePseudoLog: false,
-        dataRangeType: "standard",
-        range: layers.range.standard
-      }
-    };
+  constructor(layers: LayerData[], rangeHandler: RangeHandler, unitHandler: UnitHandler) {
     this._layers = layers;
-    this._adjustedRanges = layers.range;
+    this._rangeHandler = rangeHandler;
+    this._unitHandler = unitHandler;
+    this._opacity = signal(75);
 
-    const { units } = unitData;
-    const defaultRangeUnits = layers.range.units
+    this._config = linkedSignal<UnitDetails, InternalScaleConfig>({
+      source: () => this._unitHandler.unit(),
+      computation: (unit, previous) => {
+        const availableColors = this.colorStore.getPaletteColorSchemes(unit.palette);
+        const unitReverse = unit.reverseColors ?? false;
 
+        if(!previous) {
+          return {
+            color: availableColors[0],
+            reverse: unitReverse,
+            usePseudoLog: false,
+            dataRangeType: "standard",
+            lockBounds: [false, false]
+          };
+        }
 
-    effect(() => {
-      let { id } = units();
-      if(id === defaultRangeUnits) {
-        this._adjustedRanges = layers.range;
-      }
-      else {
-        let unitConversion = (value: number) => this.unitHandler.convert(defaultRangeUnits, id, value);
-        // let { standard, extreme, custom, limits } = layers.range;
-        // this._adjustedRanges = {
-        //   standard: standard.map((value: number) => unitConversion(value)) as [number, number],
-        //   extreme: extreme?.map((value: number) => unitConversion(value)) as undefined | [number, number],
-        //   custom: custom.map((value: number | null) => value === null ? null : unitConversion(value)) as [number, number],
-        //   limits: limits.map((value: number | null) => value === null ? null : unitConversion(value)) as [number, number],
-        // }
+        const paletteChanged = previous.source.palette !== unit.palette;
+        const reverseDefChanged = (previous.source.reverseColors ?? false) !== unitReverse;
+
+        return {
+          ...previous.value,
+          color: (!paletteChanged && availableColors.includes(previous.value.color))
+            ? previous.value.color
+            : availableColors[0],
+          reverse: (paletteChanged || reverseDefChanged)
+            ? unitReverse
+            : previous.value.reverse
+        };
       }
     });
-  
-    
   }
 
-  // --- Static Data Getters ---
+  private syncCustomRange(range: [number, number], lockBounds: [boolean, boolean]) {
+    let currentCustom = this._rangeHandler.ranges().custom;
+    let updateLow = !lockBounds[0] && range[0] !== currentCustom[0];
+    let updateHigh = !lockBounds[1] && range[1] !== currentCustom[1];
 
-
-  get extremeRange() {
-    return this._adjustedRanges.extreme;
+    if(updateLow && updateHigh) {
+      this._rangeHandler.customRange = range;
+    }
+    else if(updateLow) {
+      this._rangeHandler.customRangeLow = range[0];
+    }
+    else if(updateHigh) {
+      this._rangeHandler.customRangeHigh = range[1];
+    }
   }
 
-  get standardRange() {
-    return this._adjustedRanges.standard;
+  // --- Range & Static Data Getters ---
+
+  get extremeRange(): [number, number] | undefined {
+    return this._rangeHandler.ranges().extreme;
   }
 
-  get limits() {
-    return this._adjustedRanges.limits;
+  get standardRange(): [number, number] {
+    return this._rangeHandler.ranges().standard;
   }
 
-  get colors() {
-    return this._layers.colors;
+  get customRange(): [number, number] {
+    return this._rangeHandler.ranges().custom;
   }
 
-  get layers() {
-    return this._layers.layers;
+  get lockBounds(): [boolean, boolean] {
+    return this._config().lockBounds;
+  }
+
+  set lockBounds(value: [boolean, boolean]) {
+    this._config.update(cfg => ({ ...cfg, lockBounds: [...value] }));
+  }
+
+  get limits(): [number | null, number | null] {
+    return this._rangeHandler.ranges().limits;
+  }
+
+  get colors(): ColorScheme[] {
+    return this.colorStore.getPaletteColorSchemes(this._unitHandler.unit().palette);
+  }
+
+  get layers(): LayerData[] {
+    return this._layers;
   }
 
   public pseudoLog(value: number, base = Math.E) {
@@ -92,77 +118,103 @@ export class MapState {
     return lnValue / Math.log(base);
   }
 
+  // Resolves the final [number, number] range against actual map data bounds when locked
+  public getResolvedRange(mapDataBounds?: [number, number]): [number, number] {
+    let baseRange = this.range;
+    if(this._config().dataRangeType !== "custom" || !mapDataBounds) {
+      return baseRange;
+    }
+    let [lockMin, lockMax] = this._config().lockBounds;
+    return [
+      lockMin ? mapDataBounds[0] : baseRange[0],
+      lockMax ? mapDataBounds[1] : baseRange[1]
+    ];
+  }
+
   // --- State Variable Getters/Setters ---
 
   get opacity() {
-    return this._state.opacity;
+    return this._opacity();
   }
 
   set opacity(value: number) {
-    this._state.opacity = value;
+    this._opacity.set(value);
   }
 
   // Bulk getter/setter for the dialog payload
   get config(): ScaleConfigurationData {
-    return { ...this._state.config };
+    return {
+      ...this._config(),
+      range: [...this._rangeHandler.ranges().custom]
+    };
   }
 
   set config(newConfig: ScaleConfigurationData) {
-    this._state.config = { ...newConfig };
+    let { range, ...scaleConfig } = newConfig;
+    const validColors = this.colors;
+    const color = validColors.includes(scaleConfig.color) ? scaleConfig.color : validColors[0];
+    this.syncCustomRange(range, scaleConfig.lockBounds);
+    this._config.set({
+      ...scaleConfig,
+      color,
+      lockBounds: [...scaleConfig.lockBounds]
+    });
   }
 
   // --- Individual Config Getters/Setters ---
 
   get dataRangeType() {
-    return this._state.config.dataRangeType;
+    return this._config().dataRangeType;
   }
 
   set dataRangeType(value: DataRangeType) {
-    this._state.config.dataRangeType = value;
+    this._config.update(cfg => ({ ...cfg, dataRangeType: value }));
   }
 
-  get range() {
-    switch(this._state.config.dataRangeType) {
-      case "standard": 
-        return this._adjustedRanges.standard;
-      case "extreme": 
-        return this._adjustedRanges.extreme!;
-      case "custom": 
-        return this._state.config.range;
+  get range(): [number, number] {
+    let ranges = this._rangeHandler.ranges();
+    switch(this._config().dataRangeType) {
+      case "standard":
+        return ranges.standard;
+      case "extreme":
+        return ranges.extreme ?? ranges.standard;
+      case "custom":
+        return ranges.custom;
     }
   }
 
-  set range(value: [number | null, number | null]) {
-    this._state.config.range = value;
+  set range(value: [number, number]) {
+    this.syncCustomRange(value, this._config().lockBounds);
   }
 
   get colorScheme() {
-    return this._state.config.color;
+    return this._config().color;
   }
 
   set colorScheme(value: ColorScheme) {
-    this._state.config.color = value;
+    const validColors = this.colors;
+    const nextColor = validColors.includes(value) ? value : validColors[0];
+    this._config.update(cfg => ({ ...cfg, color: nextColor }));
   }
 
   get reverseColorScale() {
-    return this._state.config.reverse;
+    return this._config().reverse;
   }
 
   set reverseColorScale(value: boolean) {
-    this._state.config.reverse = value;
+    this._config.update(cfg => ({ ...cfg, reverse: value }));
   }
 
   get usePseudoLog() {
-    return this._state.config.usePseudoLog;
+    return this._config().usePseudoLog;
   }
 
   set usePseudoLog(value: boolean) {
-    this._state.config.usePseudoLog = value;
+    this._config.update(cfg => ({ ...cfg, usePseudoLog: value }));
   }
 
-  // Derived read-only property. No setter needed!
   get domainScale() {
-    return this._state.config.usePseudoLog
+    return this._config().usePseudoLog
       ? (value: number) => this.pseudoLog(value)
       : (value: number) => value;
   }

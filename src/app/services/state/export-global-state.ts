@@ -1,9 +1,7 @@
-import { inject, Injectable, linkedSignal, signal, WritableSignal } from '@angular/core';
+import { inject, Service, linkedSignal, signal, WritableSignal } from '@angular/core';
 import { GlobalPreferenceManager } from './global-preference-manager';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class ExportGlobalState {
   private globalPrefs = inject(GlobalPreferenceManager);
 

@@ -1,0 +1,200 @@
+{
+  "id": "tavg-daily",
+  "label": "Daily Average Air Temperature",
+  "datatypeLabel": "Mean Temperature",
+  "description": "Daily average temperature from January 1, 1990 to the present. These maps represent the average temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The maximum and minimum temperature maps for the target day are averaged to produce the Daily Average Temperature. (For method details, see Kodama et al. 2024.)",
+  "layout": {
+    "schema": "timeseries",
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "day",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          },
+          {
+            "id": "metadata",
+            "type": "text",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "file": "metadata"
+            }
+          }
+        ],
+        "detailBlocks": [
+          {
+            "label": "Metadata",
+            "sourceType": "stream",
+            "source": "metadata"
+          }
+        ],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "temperature",
+          "aggregation": "mean",
+          "period": "day"
+        },
+        "units": {
+          "convertFrom": "tempC",
+          "units": [
+            {
+              "id": "tempC",
+              "name": "Celsius",
+              "shortName": "°C",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -10,
+                  35
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            },
+            {
+              "id": "tempF",
+              "name": "Fahrenheit",
+              "shortName": "°F",
+              "system": "usc",
+              "palette": "sequential",
+              "reverseColors": true
+            }
+          ]
+        },
+        "options": {
+          "defaults": {},
+          "controls": []
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          },
+          "txt": {
+            "label": "Text",
+            "ext": ".txt",
+            "description": "A plaintext file."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              },
+              {
+                "id": "units_rasters",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "c"
+                ],
+                "values": [
+                  {
+                    "id": "c",
+                    "label": "°C",
+                    "description": "Values in degrees Celsius."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Temperature Map",
+                "description": "A gridded temperature map representing the estimated temperature values over the state of Hawaiʻi.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "se",
+                "fileTag": "se",
+                "label": "Standard Error Map",
+                "description": "The standard error values for the gridded map data.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "metadata",
+                "fileTag": "metadata",
+                "label": "Metadata and Error Metrics",
+                "description": "Gridded map product metadata and error metrics.",
+                "fileType": "txt",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

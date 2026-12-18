@@ -179,7 +179,7 @@ export class Period {
       magnitude += 1;
     }
     // if nonstandard unit mapping to standard unit get standard approx before looking up precedence
-    let unit = standardUnits ? this._unit : NONSTANDARD_UNIT_APPROXIMATION[this._unit] ?? this._unit;
+    let unit = standardUnits ? (NONSTANDARD_UNIT_APPROXIMATION[this._unit] ?? this._unit) : this._unit;
     let precedent = precedentMap.lookup(unit)!;
     precedent += magnitude;
     let skipUnit = precedentMap.reverseLookup(precedent);

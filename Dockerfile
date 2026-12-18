@@ -1,5 +1,5 @@
 # --- Stage 1: Build Stage ---
-FROM node:24-alpine AS build
+FROM node:26-bookworm-slim AS build
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # --- Stage 2: Serve Stage ---
-FROM nginx:alpine
+FROM nginx:bookworm-slim
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 

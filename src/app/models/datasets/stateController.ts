@@ -1,67 +1,49 @@
-import { effect, inject, Injector, runInInjectionContext, signal, Signal, untracked, WritableSignal } from "@angular/core";
-import { AnyOptionControlData, ControlType, DataOptions, ListControlValue, OptionControlData, UnitValue } from "./recipe";
+import { effect, inject, Injector, linkedSignal, signal, Signal, untracked, WritableSignal } from "@angular/core";
+import { AnyOptionControlData, ControlType, DataOptions, ListControlValue, OptionControlData, UnitDetails } from "./recipe";
 import { DateTime } from "luxon";
 import { UrlStateManager } from "../../services/state/url-state-manager";
-import { GlobalPreferenceManager } from "../../services/state/global-preference-manager";
 import { Params } from "@angular/router";
+import { UnitHandler } from "./units";
 
 
 export class DataStateController {
-  private globalPreferences = inject(GlobalPreferenceManager);
   private urlState = inject(UrlStateManager);
   private injector: Injector = inject(Injector);
 
   private _controlData: Map<string, AnyOptionStateController>;
   private _active: Signal<boolean>;
+  private _unitHandler: UnitHandler;
+  private _urlSynced = signal(false);
 
-  constructor(active: Signal<boolean>, definition: DataOptions) {
+  constructor(active: Signal<boolean>, definition: DataOptions, unitHandler: UnitHandler) {
     let { defaults, controls } = definition;
     let defaultState = { ...defaults };
+    let controlList = [...controls];
+
+    if(!controlList.some(control => control.type === "units")) {
+      let unitControl: OptionControlData<"units"> = {
+        id: "units",
+        label: "Units",
+        description: "The units data is represented in.",
+        type: "units",
+        values: unitHandler.units
+      };
+      controlList.push(unitControl);
+    }
 
     this._active = active;
+    this._unitHandler = unitHandler;
     this._controlData = new Map<string, AnyOptionStateController>();
 
-    this.initControls(controls, defaultState);
-    this.handleGlobalPrefs(controls, defaultState);
-    this.handleUrlChanges(controls);
-  }
-
-
-  //////////////////////////////////////////////////////////////
-  //////////////////// Global Preferences //////////////////////
-  //////////////////////////////////////////////////////////////
-
-  private handleGlobalPrefs(controls: AnyOptionControlData[], defaultState: Record<string, string>) {
-    effect(() => {
-      const globalPrefs = this.globalPreferences.preferences();
-
-      const { preferredUnit } = globalPrefs;
-      if(preferredUnit) {
-        for(let control of controls) {
-          let { id, type, values } = control;
-          if(type === "units") {
-            let unitValues = values as UnitValue[];
-            for(let unitValue of unitValues) {
-              if(unitValue.system == preferredUnit) {
-                defaultState[id] = unitValue.id;
-                let controlState = this._controlData.get(id) as OptionStateController<"units"> | undefined;
-                if(controlState) {
-                  controlState.state.value.set(unitValue);
-                }
-                break;
-              }
-            }
-          }
-        }
-      }
-    });
+    this.initControls(controlList, defaultState);
+    this.handleUrlChanges(controlList);
+    this.registerControlListeners();
   }
 
 
   //////////////////////////////////////////////////////////////
   ////////////////// Initialize Control Data ///////////////////
   //////////////////////////////////////////////////////////////
-  
 
   private initControl(control: AnyOptionControlData, urlParams: Params, defaultState: Record<string, string>, updateParams: Params) {
     const { id, type } = control;
@@ -72,12 +54,12 @@ export class DataStateController {
     let controller: AnyOptionStateController;
     switch(type) {
       case "units": {
-        controller = new UnitStateController(control, urlValue, defaultValue, updateParams);
-        break
+        controller = new UnitStateController(control, this._unitHandler, this.injector, urlValue, defaultValue, updateParams);
+        break;
       }
       case "list": {
         controller = new ListStateController(control, urlValue, defaultValue, updateParams);
-        break
+        break;
       }
       case "date": {
         controller = new DateStateController(control, urlValue, defaultValue, updateParams);
@@ -86,21 +68,30 @@ export class DataStateController {
     }
 
     this._controlData.set(id, controller);
-    this.handleControlChanges(controller);
   }
 
-
   private initControls(controlData: AnyOptionControlData[], defaultState: Record<string, string>) {
+    const guarded = this.triggerGuard();
+    // initialize local state from current URL params immediately so streams load with explicit URL values,
+    // but do not mutate the router URL while guarded.
     const urlParams = this.urlState.params();
     const updateParams: Params = {};
-    
-    for (let control of controlData) {
-      
-      this.initControl(control, urlParams, defaultState, updateParams)
+
+    for(let control of controlData) {
+      this.initControl(control, urlParams, defaultState, updateParams);
     }
 
-    if (!this.triggerGuard() && Object.keys(updateParams).length > 0) {
-      this.urlState.updateParams(updateParams);
+    if(!guarded) {
+      this._urlSynced.set(true);
+      if(Object.keys(updateParams).length > 0) {
+        this.urlState.updateParams(updateParams);
+      }
+    }
+  }
+
+  private registerControlListeners() {
+    for(let controller of this._controlData.values()) {
+      this.handleControlChanges(controller);
     }
   }
 
@@ -108,7 +99,6 @@ export class DataStateController {
   //////////////////////////////////////////////////////////////
   //////////////////// Update Control Data /////////////////////
   //////////////////////////////////////////////////////////////
-
 
   private updateControls(controlData: AnyOptionControlData[], urlParams: Params) {
     let updateParams: Params = {};
@@ -136,15 +126,18 @@ export class DataStateController {
   /////////////////// State Trigger Handlers ///////////////////
   //////////////////////////////////////////////////////////////
 
-  // URL -> Controls trigger
+  // URL -> Controls trigger (registered before Controls -> URL)
   private handleUrlChanges(controlData: AnyOptionControlData[]) {
     effect(() => {
-      // check trigger guard
-      if(this.triggerGuard()) return;
+      if(this.triggerGuard()) {
+        this._urlSynced.set(false);
+        return;
+      }
 
       const urlParams = this.urlState.params();
       untracked(() => {
         this.updateControls(controlData, urlParams);
+        this._urlSynced.set(true);
       });
     }, { injector: this.injector });
   }
@@ -153,20 +146,18 @@ export class DataStateController {
   private handleControlChanges(controller: AnyOptionStateController) {
     const { id } = controller.state;
     effect(() => {
-      // check if updates guarded
-      if(this.triggerGuard()) return;
-      // get control string representation based on control type
+      // Read stringValue unconditionally so Angular stays subscribed to control changes
       let stringVal: string = controller.state.stringValue;
+      if(this.triggerGuard() || !this._urlSynced()) return;
+
       untracked(() => {
         let urlParams = this.urlState.params();
-        // ensure value isn't equivalent to current state
         if(urlParams[id] !== stringVal) {
           this.urlState.updateParams({ [id]: stringVal });
         }
-      });    
+      });
     }, { injector: this.injector });
   }
-
 
 
   //////////////////////////////////////////////////////////////
@@ -203,15 +194,10 @@ export class DataStateController {
 }
 
 
-
-
-
-
-
 export class OptionState<T extends ControlType> {
   private _getStringValue: () => string;
-  private _controlData: OptionControlData<T>
-  private _value: WritableSignal<ControlValueTypeMap[T]>
+  private _controlData: OptionControlData<T>;
+  private _value: WritableSignal<ControlValueTypeMap[T]>;
 
   constructor(controlData: OptionControlData<T>, value: WritableSignal<ControlValueTypeMap[T]>, getStringValue: () => string) {
     this._controlData = controlData;
@@ -249,15 +235,11 @@ export class OptionState<T extends ControlType> {
 }
 
 
-
 interface ControlValueTypeMap {
-  units: UnitValue;
+  units: UnitDetails;
   list: ListControlValue;
   date: DateTime;
 }
-
-type ListLikeControlType = "list" | "units";
-
 
 type AnyOptionStateController = {
   [K in ControlType]: OptionStateController<K>
@@ -269,7 +251,7 @@ abstract class OptionStateController<T extends ControlType> {
   protected _value: WritableSignal<ControlValueTypeMap[T]>;
   protected _controlData: OptionControlData<T>;
 
-  constructor(controlData: OptionControlData<T>, urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {
+  constructor(controlData: OptionControlData<T>, _urlValue: string | undefined, _defaultValue: string | undefined, _updateParams: Params) {
     this._controlData = controlData;
   }
 
@@ -277,27 +259,93 @@ abstract class OptionStateController<T extends ControlType> {
   abstract updateControl(urlValue: string, updateParams: Params): void;
   protected abstract getStringValue(): string;
 
-
   abstract get type(): T;
 
   get state() {
-    return this._state
+    return this._state;
   }
 }
 
 
-abstract class ListLikeStateController<T extends ListLikeControlType> extends OptionStateController<T> {
+class UnitStateController extends OptionStateController<"units"> {
+  private _unitHandler: UnitHandler;
 
-  constructor(controlData: OptionControlData<T>, urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {
+  constructor(
+    controlData: OptionControlData<"units">,
+    unitHandler: UnitHandler,
+    injector: Injector,
+    urlValue: string | undefined,
+    defaultValue: string | undefined,
+    updateParams: Params
+  ) {
+    super(controlData, urlValue, defaultValue, updateParams);
+    this._unitHandler = unitHandler;
+
+    this.initControl(urlValue, defaultValue, updateParams);
+    this._state = new OptionState<"units">(controlData, this._value, this.getStringValue.bind(this));
+
+    // Propagate direct UI signal writes (optionState.value.set) back to UnitHandler
+    effect(() => {
+      let selectedUnit = this._value();
+      untracked(() => {
+        this._unitHandler.setUnitById(selectedUnit.id);
+      });
+    }, { injector });
+  }
+
+  get type(): "units" {
+    return "units";
+  }
+
+  protected initControl(urlValue: string | undefined, _defaultValue: string | undefined, updateParams: Params) {
+    let setURL = true;
+    let { id } = this._controlData;
+
+    if(urlValue !== undefined && this._unitHandler.getUnitById(urlValue) !== undefined) {
+      this._unitHandler.setUnitById(urlValue);
+      setURL = false;
+    }
+
+    const initialValue = this._unitHandler.unit();
+    if(setURL) {
+      updateParams[id] = initialValue.id;
+    }
+
+    this._value = linkedSignal(() => this._unitHandler.unit());
+  }
+
+  updateControl(urlValue: string, updateParams: Params) {
+    let { id } = this._controlData;
+    const currentUnit = this._unitHandler.unit();
+
+    if(currentUnit.id !== urlValue) {
+      let updated = this._unitHandler.setUnitById(urlValue);
+      if(!updated) {
+        updateParams[id] = currentUnit.id;
+      }
+    }
+  }
+
+  protected getStringValue() {
+    return this._value().id;
+  }
+}
+
+
+class ListStateController extends OptionStateController<"list"> {
+
+  constructor(controlData: OptionControlData<"list">, urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {
     super(controlData, urlValue, defaultValue, updateParams);
 
     this.initControl(urlValue, defaultValue, updateParams);
-    this._state = new OptionState<T>(controlData, this._value, this.getStringValue.bind(this));
+    this._state = new OptionState<"list">(controlData, this._value, this.getStringValue.bind(this));
   }
 
-  abstract override get type(): T;
+  get type(): "list" {
+    return "list";
+  }
 
-  protected initControl(urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {    
+  protected initControl(urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {
     let setURL = true;
     let { id, values } = this._controlData;
 
@@ -314,7 +362,7 @@ abstract class ListLikeStateController<T extends ListLikeControlType> extends Op
       setURL = false;
     }
 
-    const initialValue = (values.find(v => v.id === initialValueId) ?? values[0]) as ControlValueTypeMap[T];
+    const initialValue = values.find(v => v.id === initialValueId) ?? values[0];
     // if url param for this control is not loaded or invalid add it to updateParams
     if(setURL) {
       updateParams[id] = initialValue.id;
@@ -326,11 +374,11 @@ abstract class ListLikeStateController<T extends ListLikeControlType> extends Op
   updateControl(urlValue: string, updateParams: Params) {
     let { id, values } = this._controlData;
 
-    let newValue: ControlValueTypeMap[T] | undefined;
+    let newValue: ListControlValue | undefined;
     const currentControlValue = this._value();
     // if the current control string is already equivalent to the url value, skip
     if(currentControlValue.id !== urlValue) {
-      newValue = values.find(v => v.id === urlValue) as ControlValueTypeMap[T] | undefined;
+      newValue = values.find(v => v.id === urlValue);
       if(newValue === undefined) {
         updateParams[id] = currentControlValue.id;
       }
@@ -346,24 +394,6 @@ abstract class ListLikeStateController<T extends ListLikeControlType> extends Op
 }
 
 
-class UnitStateController extends ListLikeStateController<"units"> {
-
-  get type(): "units" {
-    return "units";
-  }
-}
-
-
-
-class ListStateController extends ListLikeStateController<"list"> {
-
-  get type(): "list" {
-    return "list";
-  }
-}
-
-
-
 class DateStateController extends OptionStateController<"date"> {
 
   constructor(controlData: OptionControlData<"date">, urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {
@@ -377,7 +407,7 @@ class DateStateController extends OptionStateController<"date"> {
     return "date";
   }
 
-  protected initControl(urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {    
+  protected initControl(urlValue: string | undefined, defaultValue: string | undefined, updateParams: Params) {
     let setURL = true;
     let { id, values } = this._controlData;
     let setDefault = true;
@@ -417,16 +447,14 @@ class DateStateController extends OptionStateController<"date"> {
     this._value = signal(initialDate);
   }
 
-
   updateControl(urlValue: string, updateParams: Params) {
     let { id, values } = this._controlData;
 
     const urlDate = values.parseDate(urlValue);
     const currentDate = this._value();
-    
+
     // check if url date is valid
     if(urlDate.isValid) {
-      // update date with
       const correctedDate = values.checkDate(urlDate);
       // if the corrected date is different than the provided url date, update in URL
       if(!urlDate.equals(correctedDate)) {
@@ -439,7 +467,7 @@ class DateStateController extends OptionStateController<"date"> {
         this._value.set(correctedDate);
       }
     }
-    // if invlid reset url param to current date
+    // if invalid reset url param to current date
     else {
       // default formatting to period formatting
       const formattedDate = values.formatDate(currentDate);

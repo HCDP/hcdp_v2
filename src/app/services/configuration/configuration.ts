@@ -1,12 +1,10 @@
-import { Injectable, inject } from '@angular/core';
+import { Service, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { HCDPConfig } from '../../models/config/config';
 
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class Configuration {
   private http = inject(HttpClient);
   private config!: HCDPConfig;

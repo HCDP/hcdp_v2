@@ -1,110 +1,124 @@
 {
-  "id": "contemporary_daily_rainfall",
-  "label": "Contemporary Daily Rainfall",
+  "id": "contemporary-rainfall-daily",
+  "label": "Daily Contemporary Rainfall",
   "datatypeLabel": "Rainfall",
-  "description": "Daily rainfall from January 1 1990 to Previous day. These maps represent the amount of rainfall from midnight on the target day to midnight at the end of the day. Station rainfall data are interpolated using an automated optimized climate aided ordinary kriging methodology",
+  "description": "Daily rainfall from January 1, 1990 to the previous day. These maps represent the amount of rainfall from midnight on the target day to midnight at the end of the day. Station rainfall data are interpolated using an automated optimized climate-aided ordinary kriging methodology.",
   "layout": {
     "schema": "timeseries",
+    "warnings": {
+      "experimental": true
+    },
     "data": {
-      "warnings": {
-        "experimental": true
-      },
-      "detailBlocks": [
-        {
-          "label": "Metadata",
-          "type": "stream",
-          "source": "metadata"
-        }
-      ],
-      "datasetParams": {
-        "location": "hawaii",
-        "datatype": "rainfall",
-        "production": "new",
-        "period": "day"
-      },
-      "unitSource": {
-        "source": "units",
-        "convertFrom": "mm"
-      },
-      "streams": [
-        {
-          "id": "stations",
-          "type": "stations",
-          "bind": ["date", "fill"],
-          "staticParams": {}
-        },
-        {
-          "id": "dataMap",
-          "type": "raster",
-          "bind": ["date"],
-          "staticParams": {
-            "type": "data_map"
-          }
-        },
-        {
-          "id": "metadata",
-          "type": "text",
-          "bind": ["date"],
-          "staticParams": {
-            "file": "metadata"
-          }
-        }
-      ],
-
-      "options": {
-        "defaults": {
-          "fill": "partial",
-          "units": "mm"
-        },
-        "controls": [
-          {
-            "id": "fill",
-            "label": "Station Fill",
-            "description": "The type of processing the station data goes through. Data maps are generated using partially filled station data.",
-            "type": "list",
-            "values": [
-              {
-                "id": "partial",
-                "label": "Partial Filled",
-                "description": "This data has undergone QA/QC processing. Some missing/removed station values may be filled using statistical techniques to estimate the value for that station. These values are used to generate the gridded data maps."
-              },
-              {
-                "id": "raw",
-                "label": "Unfilled",
-                "description": "Raw station values reported by sensor stations before undergoing QA/QC processing or filling."
-              }
-            ]
-          },
-          {
-            "id": "units",
-            "label": "Units",
-            "description": "The units the data are represented in.",
-            "type": "units",
-            "values": [
-              {
-                "id": "mm",
-                "name": "Millimeters",
-                "shortName": "mm",
-                "system": "metric"
-              },
-              {
-                "id": "in",
-                "name": "Inches",
-                "shortName": "in",
-                "system": "usc"
-              }
-            ]
-          }
-        ]
-      },
       "timeseries": {
         "period": {
           "unit": "day",
           "interval": 1
         }
       },
-      "mapLayers": {
-        "layers": [
+      "visualization": {
+        "sources": [
+          {
+            "id": "stations",
+            "type": "stations",
+            "bind": [
+              "date",
+              "fill"
+            ],
+            "staticParams": {}
+          },
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          },
+          {
+            "id": "metadata",
+            "type": "text",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "file": "metadata"
+            }
+          }
+        ],
+        "detailBlocks": [
+          {
+            "label": "Metadata",
+            "sourceType": "stream",
+            "source": "metadata"
+          }
+        ],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "rainfall",
+          "production": "new",
+          "period": "day"
+        },
+        "units": {
+          "convertFrom": "mm",
+          "units": [
+            {
+              "id": "mm",
+              "name": "Millimeters",
+              "shortName": "mm",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  0,
+                  20
+                ],
+                "extreme": [
+                  0,
+                  200
+                ],
+                "limits": [
+                  0,
+                  null
+                ]
+              },
+              "palette": "sequential"
+            },
+            {
+              "id": "in",
+              "name": "Inches",
+              "shortName": "in",
+              "system": "usc",
+              "palette": "sequential"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "fill": "partial"
+          },
+          "controls": [
+            {
+              "id": "fill",
+              "label": "Station Fill",
+              "description": "The type of processing the station data goes through. Data maps are generated using partially filled station data.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "partial",
+                  "label": "Partial Filled",
+                  "description": "This data has undergone QA/QC processing. Some missing/removed station values may be filled using statistical techniques to estimate the value for that station. These values are used to generate the gridded data maps."
+                },
+                {
+                  "id": "raw",
+                  "label": "Unfilled",
+                  "description": "Raw station values reported by sensor stations before undergoing QA/QC processing or filling."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
           {
             "stream": "stations",
             "label": "Station Data"
@@ -113,21 +127,14 @@
             "stream": "dataMap",
             "label": "Data Map"
           }
-        ],
-        "ranges": {
-          "standard": [0, 20],
-          "extreme": [0, 250],
-          "limits": [0, null]
-        },
-        "colors": ["viridis", "monochromatic", "nwsRadar", "turbo"],
-        "defaultColor": "viridis"
+        ]
       },
-      "exportData": {
+      "export": {
         "fileTypes": {
           "tif": {
             "label": "GeoTIFF",
             "ext": ".tif",
-            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster based data/graphics including georeferencing information."
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
           },
           "txt": {
             "label": "Text",
@@ -135,9 +142,9 @@
             "description": "A plaintext file."
           },
           "csv": {
-            "label": "Comma Separated Values",
+            "label": "Comma-Separated Values",
             "ext": ".csv",
-            "description": "A text based file with data separated by commas."
+            "description": "A text-based file with data separated by commas."
           }
         },
         "files": [
@@ -147,34 +154,35 @@
                 "id": "extent_rasters",
                 "fieldTag": "extent",
                 "label": "Spatial Extent",
-                "description": "The area of coverage for the data",
-                "defaults": ["statewide"],
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
                 "values": [
                   {
                     "id": "statewide",
                     "label": "Statewide",
-                    "description": "Data covering the entire state of Hawaiʻi"
+                    "description": "Data covering the entire state of Hawaiʻi."
                   },
-
                   {
                     "id": "bi",
                     "label": "Hawaiʻi",
-                    "description": "Data covering Hawaiʻi county"
+                    "description": "Data covering Hawaiʻi County."
                   },
                   {
                     "id": "mn",
                     "label": "Maui",
-                    "description": "Data covering Maui county"
+                    "description": "Data covering Maui County."
                   },
                   {
                     "id": "oa",
                     "label": "Honolulu",
-                    "description": "Data covering Honolulu county"
+                    "description": "Data covering Honolulu County."
                   },
                   {
                     "id": "ka",
                     "label": "Kauaʻi",
-                    "description": "Data covering Kauaʻi county"
+                    "description": "Data covering Kauaʻi County."
                   }
                 ]
               },
@@ -182,13 +190,15 @@
                 "id": "units_rasters",
                 "fieldTag": "units",
                 "label": "Units",
-                "description": "The units the data are represented in",
-                "defaults": ["mm"],
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "mm"
+                ],
                 "values": [
                   {
                     "id": "mm",
                     "label": "mm",
-                    "description": "Values in millimeters"
+                    "description": "Values in millimeters."
                   }
                 ]
               }
@@ -200,7 +210,9 @@
                 "label": "Rainfall Map",
                 "description": "A gridded rainfall map representing estimated rainfall values over the state of Hawaiʻi.",
                 "fileType": "tif",
-                "requires": ["metadata"],
+                "requires": [
+                  "metadata"
+                ],
                 "fileParams": {}
               },
               {
@@ -209,7 +221,9 @@
                 "label": "Standard Error Map",
                 "description": "The standard error values for the gridded map data.",
                 "fileType": "tif",
-                "requires": ["metadata"],
+                "requires": [
+                  "metadata"
+                ],
                 "fileParams": {}
               },
               {
@@ -218,7 +232,9 @@
                 "label": "Anomaly Map",
                 "description": "The anomaly values for the gridded map.",
                 "fileType": "tif",
-                "requires": ["metadata"],
+                "requires": [
+                  "metadata"
+                ],
                 "fileParams": {}
               },
               {
@@ -227,7 +243,9 @@
                 "label": "Anomaly Standard Error",
                 "description": "The standard error values for the gridded map's anomaly values.",
                 "fileType": "tif",
-                "requires": ["metadata"],
+                "requires": [
+                  "metadata"
+                ],
                 "fileParams": {}
               },
               {
@@ -247,13 +265,15 @@
                 "id": "extent_stations",
                 "fieldTag": "extent",
                 "label": "Spatial Extent",
-                "description": "The area of coverage for the data",
-                "defaults": ["statewide"],
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
                 "values": [
                   {
                     "id": "statewide",
                     "label": "Statewide",
-                    "description": "Data covering the entire state of Hawaiʻi"
+                    "description": "Data covering the entire state of Hawaiʻi."
                   }
                 ]
               },
@@ -261,13 +281,15 @@
                 "id": "units_stations",
                 "fieldTag": "units",
                 "label": "Units",
-                "description": "The units the data are represented in",
-                "defaults": ["mm"],
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "mm"
+                ],
                 "values": [
                   {
                     "id": "mm",
                     "label": "mm",
-                    "description": "Values in millimeters"
+                    "description": "Values in millimeters."
                   }
                 ]
               }
@@ -277,7 +299,7 @@
                 "id": "station_data_partial",
                 "fileTag": "station_data",
                 "label": "Partial Filled Station Data",
-                "description": "Processed station data including each station's metadata and values over a period of time",
+                "description": "Processed station data including each station's metadata and values over a period of time.",
                 "fileType": "csv",
                 "requires": [],
                 "fileParams": {
@@ -288,7 +310,7 @@
                 "id": "station_data_raw",
                 "fileTag": "station_data",
                 "label": "Unfilled Station Data",
-                "description": "Unprocessed station data including each station's metadata and values over a period of time",
+                "description": "Unprocessed station data including each station's metadata and values over a period of time.",
                 "fileType": "csv",
                 "requires": [],
                 "fileParams": {

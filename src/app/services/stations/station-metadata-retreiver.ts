@@ -1,11 +1,9 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { ApiHandler } from '../requests/api-handler';
 import { firstValueFrom, map } from 'rxjs';
 import { RawStationData, RawStationMetadata, StationMetadata } from '../../models/datasets/stations';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class StationMetadataRetreiver {
   apiHandler = inject(ApiHandler);
   

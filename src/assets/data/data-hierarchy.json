@@ -9,26 +9,32 @@
         "nodes": [
           {
             "type": "dataset",
-            "label": "Daily",
-            "description": "Daily rainfall from January 1 1990 to Previous day. These maps represent the amount of rainfall from midnight on the target day to midnight at the end of the day. Station rainfall data are interpolated using an automated optimized climate aided ordinary kriging methodology",
+            "label": "Daily Value",
+            "description": "Daily rainfall from January 1 1990 to Previous day.These maps represent the amount of rainfall from midnight on the target day to midnight at the end of the day. Station rainfall data are interpolated using an automated optimized climate aided ordinary kriging methodology",
             "link": "/contemporary-rainfall-daily"
           },
           {
             "type": "dataset",
+            "label": "Daily Anomaly",
+            "description": "Daily rainfall anomaly from January 1990 to previous month. These maps represent the percent of normal of the station rainfall data interpolated using an automated optimized climate aided ordinary kriging from the expected mean monthly rainfall map as defined by Giambelluca etal XX using the process ML cite.",
+            "link": "/contemporary-rainfall-daily-anomaly"
+          },
+          {
+            "type": "dataset",
             "label": "Monthly Value",
-            "description": "Monthly rainfall from January 1990 to Previous month. These maps represent the amount of rainfall from midnight on the first of the target month to midnight on the last day of the month. Station rainfall data are interpolated using an automated optimized climate aided ordinary kriging methodology see Lucas etal 2022.",
+            "description": "Monthly rainfall from January 1990 to Previous month.These maps represent the amount of rainfall from midnight on the first of the target month to midnight on the last day of the month. Station rainfall data are interpolated using an automated optimized climate aided ordinary kriging methodology see Lucas etal 2022.",
             "link": "/contemporary-rainfall-monthly"
           }
         ]
       },
       {
         "type": "category",
-        "label": "Legacy Rainfall RF",
+        "label": "Legacy Rainfall (RF)",
         "nodes": [
           {
             "type": "dataset",
             "label": "Monthly",
-            "description": "Monthly rainfall from January 1920 to December 2012. Station rainfall data were interpolated using ordinary kriging.",
+            "description": "Monthly rainfall from January 1920 to December 2012. Station rainfall data were interpolated using ordinary kriging. Monthly maps used methodology of Lucas etal 2022",
             "link": "/legacy-rainfall-monthly"
           }
         ]
@@ -39,15 +45,15 @@
         "nodes": [
           {
             "type": "dataset",
-            "label": "Monthly",
-            "description": "Monthly-averaged minimum daily temperature from January 1990 to the previous month. These maps represent the average minimum temperature in a day during each month in the record. The daily minimum temperature maps are averaged over each month to produce the Monthly Minimum Temperature.",
-            "link": "/tmin-monthly"
+            "label": "Daily",
+            "description": "Daily minimum temperature from January 1, 1990 to the present. These maps represent the minimum temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The minimum temperature observations from all available weather stations on the target day are regressed against elevation to produce a linear model, which is used to estimate the minimum temperature at each location. (For method details, see Kodama et al. 2024.)",
+            "link": "/tmin-daily"
           },
           {
             "type": "dataset",
-            "label": "Daily",
-            "description": "Daily minimum temperature from January 1, 1990 to the previous day. These maps represent the minimum temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The minimum temperature observations from all available weather stations on the target day are regressed against elevation to produce a linear model, which is used to estimate the minimum temperature at each location.",
-            "link": "/tmin-daily"
+            "label": "Monthly",
+            "description": "Monthly-averaged daily minimum temperature from January 1990 to the present. These maps represent the average minimum temperature in a day during each month in the record. The daily minimum temperature maps are averaged over each month to produce the Monthly Minimum Temperature.",
+            "link": "/tmin-monthly"
           }
         ]
       },
@@ -57,15 +63,15 @@
         "nodes": [
           {
             "type": "dataset",
-            "label": "Monthly",
-            "description": "Monthly-averaged maximum daily temperature from January 1990 to the previous month. These maps represent the average maximum temperature in a day during each month in the record. The daily maximum temperature maps are averaged over each month to produce the Monthly Maximum Temperature.",
-            "link": "/tmax-monthly"
+            "label": "Daily",
+            "description": "Daily maximum temperature from January 1, 1990 to the present. These maps represent the maximum temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The maximum temperature observations from all available weather stations on the target day are regressed against elevation to produce a linear model, which is used to estimate the maximum temperature at each location. (For method details, see Kodama et al. 2024.)",
+            "link": "/tmax-daily"
           },
           {
             "type": "dataset",
-            "label": "Daily",
-            "description": "Daily maximum temperature from January 1, 1990 to the previous day. These maps represent the maximum temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The maximum temperature observations from all available weather stations on the target day are regressed against elevation to produce a linear model, which is used to estimate the maximum temperature at each location.",
-            "link": "/tmax-daily"
+            "label": "Monthly",
+            "description": "Monthly-averaged maximum temperature from January 1990 to the present. These maps represent the average maximum temperature in a day during each month in the record. The daily maximum temperature maps are averaged over each month to produce the Monthly Maximum Temperature.",
+            "link": "/tmax-monthly"
           }
         ]
       },
@@ -75,15 +81,15 @@
         "nodes": [
           {
             "type": "dataset",
-            "label": "Monthly",
-            "description": "Monthly-averaged temperature from January 1990 to the previous month. These maps represent the average temperature in a day during each month in the record. The daily average temperature maps are averaged over each month to produce the Monthly Average Temperature.",
-            "link": "/tavg-monthly"
+            "label": "Daily",
+            "description": "Daily average temperature from January 1, 1990 to the present. These maps represent the average temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The maximum and minimum temperature maps for the target day are averaged to produce the Daily Average Temperature. (For method details, see Kodama et al. 2024.)",
+            "link": "/tavg-daily"
           },
           {
             "type": "dataset",
-            "label": "Daily",
-            "description": "Daily average temperature from January 1, 1990 to the previous day. These maps represent the average temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The maximum and minimum temperature maps for the target day are averaged to produce the Daily Average Temperature.",
-            "link": "/tavg-daily"
+            "label": "Monthly",
+            "description": "Monthly-averaged temperature from January 1990 to the present. These maps represent the average temperature in a day during each month in the record. The daily average temperature maps are averaged over each month to produce the Monthly Average Temperature.",
+            "link": "/tavg-monthly"
           }
         ]
       },
@@ -94,7 +100,7 @@
           {
             "type": "dataset",
             "label": "2:00 PM Avg.",
-            "description": "These maps represent the relative humidity averaged from 1:00PM to 1:59PM each day from January 2002 to the previous day. Relative humidity is estimated using a regression spline model of station observations of dew point temperature predicted by elevation and gridded maximum daily temperature.",
+            "description": "These maps represent the relative humidity averaged from 1:00PM to 1:59PM each day from January 2002 to the present. Relative humidity is estimated using a regression spline model of station observations of dew point temperature predicted by elevation and gridded maximum daily temperature.",
             "link": "/rh-2pm-avg"
           }
         ]
@@ -147,21 +153,9 @@
           },
           {
             "type": "dataset",
-            "label": "64 Month",
-            "description": "Standardized Precipitation Index (SPI) is a precipitation-based drought product. SPI-64 represents a 64-month timescale and is useful for assessing long-term conditions. Negative SPI values indicate drier-than-normal conditions, with values below -1.0 suggesting moderate to severe drought. Positive values reflect wetter-than-normal conditions.",
-            "link": "/spi-64-month"
-          }
-        ]
-      },
-      {
-        "type": "category",
-        "label": "Normalized Difference Vegetation Index (NDVI)",
-        "nodes": [
-          {
-            "type": "dataset",
-            "label": "Daily",
-            "description": "Daily NDVI data.",
-            "link": "/ndvi-daily"
+            "label": "60 Month",
+            "description": "Standardized Precipitation Index (SPI) is a precipitation-based drought product. SPI-60 represents a 60-month timescale and is useful for assessing long-term conditions. Negative SPI values indicate drier-than-normal conditions, with values below -1.0 suggesting moderate to severe drought. Positive values reflect wetter-than-normal conditions.",
+            "link": "/spi-60-month"
           }
         ]
       },
@@ -172,8 +166,119 @@
           {
             "type": "dataset",
             "label": "Daily",
-            "description": "Daily Ignition Probability data.",
+            "description": "The Wildfire Potential Index represents the probability that a wildfire exceeding 8 acres of burn area will occur as a result of an ignition. These probabilities are computed using a random forest model which uses climate (maximum temperature, relative humidity, antecedent rainfall) and land cover (Normalized Difference Vegetation Index, fractional land cover) variables to estimate the likelihood of large fire development based on the current environmental conditions. (For method details, see Thi Kieu Tran et al. 2026.)",
             "link": "/ignition-probability-daily"
+          },
+          {
+            "type": "dataset",
+            "label": "Forecast",
+            "description": "The daily Wildfire Potential Index is extended to a 1-, 2-, and 3-day forecast using a Long Short-term Memory (LSTM) model. The forecast maps represent the same metrics as the daily version but for up to three days ahead of the selected date.",
+            "link": "/ignition-probability-forecast"
+          }
+        ]
+      },
+      {
+        "type": "category",
+        "label": "Normalized Difference Vegetation Index (NDVI)",
+        "nodes": [
+          {
+            "type": "dataset",
+            "label": "Daily",
+            "description": "NDVI is used to quantify vegetation greenness and is useful in understanding vegetation density and assessing changes in plant health. NDVI is calculated as a ratio between the red (R) and near infrared (NIR) values",
+            "link": "/ndvi-daily"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Future Climate Projections",
+    "description": "Maps of present-day and projected future rainfall and air temperature in Hawaiʻi, developed using statistical and dynamical downscaling methods. These methods provide geographically detailed climate information from global climate model projections. Maps are presented at 250-m resolution and represent average conditions over multidecadal periods, rather than predictions for individual years.",
+    "nodes": [
+      {
+        "type": "category",
+        "label": "Dynamical Downscaling",
+        "description": "High-resolution maps of present-day and projected future rainfall and air temperature in Hawaiʻi, based on simulations using the Hawaiʻi Regional Climate Model (HRCM), a version of the Weather Research and Forecasting (WRF) model. The simulations were conducted at approximately 800-m resolution for 1990-2009 and 2080-2099, using projected climate changes from 12 CMIP5 global climate models under RCP4.5 and RCP8.5. Model outputs were resampled to a 250-m grid using bilinear interpolation. Future rainfall and temperature maps were produced by applying model-simulated changes to observation-based climatologies. (Wang and Zhang, 2017; Frazier, 2019; Longman et al., 2024.)",
+        "nodes": [
+          {
+            "type": "category",
+            "label": "Rainfall Projections",
+            "nodes": [
+              {
+                "type": "dataset",
+                "label": "Annual",
+                "description": "Annual rainfall represents the mean total for a calendar year (January-December). Present-day maps (1990-2009) are calculated from historical monthly rainfall maps (Frazier et al., 2016), while late-century projections (2080-2099) apply HRCM simulated percentage changes using the Delta Change Approach under RCP4.5 and RCP8.5.",
+                "link": "/ds-dynamical-rainfall-annual"
+              },
+              {
+                "type": "dataset",
+                "label": "Wet Season",
+                "description": "Wet-season rainfall represents the mean total for November-April (NDJFMA). Present-day climatology is based on 19 complete November-April seasons (1990-1991 through 2008-2009), while late-century projections (2080-2099) apply HRCM simulated percentage changes using the Delta Change Approach under RCP4.5 and RCP8.5.",
+                "link": "/ds-dynamical-rainfall-wet"
+              },
+              {
+                "type": "dataset",
+                "label": "Dry Season",
+                "description": "Dry-season rainfall represents the mean total for May-October (MJJASO). Present-day maps (1990-2009) are calculated from historical monthly rainfall maps, while late-century projections (2080-2099) apply HRCM simulated percentage changes using the Delta Change Approach under RCP4.5 and RCP8.5.",
+                "link": "/ds-dynamical-rainfall-dry"
+              }
+            ]
+          },
+          {
+            "type": "category",
+            "label": "Temperature Projections",
+            "nodes": [
+              {
+                "type": "dataset",
+                "label": "Annual",
+                "description": "Mean annual air temperature maps for Present Day (observation-based 1957-1981 baseline from Giambelluca et al., 2014) and Late-Century (2080-2099), calculated by adding HRCM simulated temperature changes under RCP4.5 and RCP8.5 to the baseline map.",
+                "link": "/ds-dynamical-temperature-annual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "category",
+        "label": "Statistical Downscaling",
+        "description": "High-resolution maps of present-day and projected future rainfall and air temperature in Hawaiʻi, developed using statistical relationships between large-scale climate conditions and local climate observations. Rainfall projections are based on relationships between atmospheric circulation patterns and observed rainfall, while temperature projections account for the effects of elevation on projected warming. Future changes were estimated using CMIP5 global climate model simulations under RCP4.5 and RCP8.5 and applied to observation-based climate maps. The resulting products are presented at 250-m resolution. (Elison Timm et al., 2015; Elison Timm, 2017; Longman et al., 2024.)",
+        "nodes": [
+          {
+            "type": "category",
+            "label": "Rainfall Projections",
+            "nodes": [
+              {
+                "type": "dataset",
+                "label": "Annual",
+                "description": "Annual rainfall represents the mean total for a calendar year (January–December). Includes Present Day reference climatology (1978–2007 from the Rainfall Atlas of Hawaiʻi), Mid-Century (2040–2069), and Late-Century (2070–2099) projections under RCP4.5 and RCP8.5.",
+                "link": "/ds-statistical-rainfall-annual"
+              },
+              {
+                "type": "dataset",
+                "label": "Wet Season",
+                "description": "Wet-season rainfall represents the mean total for November–April (NDJFMA). Includes Present Day reference climatology (1978–2007 from the Rainfall Atlas of Hawaiʻi), Mid-Century (2040–2069), and Late-Century (2070–2099) projections under RCP4.5 and RCP8.5.",
+                "link": "/ds-statistical-rainfall-wet"
+              },
+              {
+                "type": "dataset",
+                "label": "Dry Season",
+                "description": "Dry-season rainfall represents the mean total for May–October (MJJASO). Includes Present Day reference climatology (1978–2007 from the Rainfall Atlas of Hawaiʻi), Mid-Century (2040–2069), and Late-Century (2070–2099) projections under RCP4.5 and RCP8.5.",
+                "link": "/ds-statistical-rainfall-dry"
+              }
+            ]
+          },
+          {
+            "type": "category",
+            "label": "Temperature Projections",
+            "nodes": [
+              {
+                "type": "dataset",
+                "label": "Annual",
+                "description": "Mean annual air temperature maps for Present Day (derived from the Climate of Hawaiʻi temperature maps), Mid-Century (2040–2069), and Late-Century (2070–2099), based on statistically downscaled temperature changes under RCP4.5 and RCP8.5.",
+                "link": "/ds-statistical-temperature-annual"
+              }
+            ]
           }
         ]
       }
@@ -183,14 +288,174 @@
     "type": "category",
     "label": "Climate Averages",
     "nodes": [
-      
-    ]
-  },
-  {
-    "type": "category",
-    "label": "Future Climate Projections",
-    "nodes": [
-      
+      {
+        "type": "category",
+        "label": "Rainfall (RF)",
+        "nodes": [
+          {
+            "type": "dataset",
+            "label": "Legacy Annual Average RF",
+            "description": "Annual rainfall maps averaged over the 30-year legacy climatological period from 1978 to 2007.",
+            "link": "/climatology-legacy-rainfall-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Annual Average RF",
+            "description": "Annual rainfall maps averaged over the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-rainfall-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Decadal Average RF",
+            "description": "10-year average rainfall for each decade within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-rainfall-decadal"
+          },
+          {
+            "type": "dataset",
+            "label": "Legacy Monthly RF",
+            "description": "30-year average of monthly rainfall for each calendar month within the legacy climatological period from 1978 to 2007.",
+            "link": "/climatology-legacy-rainfall-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Monthly RF",
+            "description": "30-year average of monthly rainfall for each calendar month within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-rainfall-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "6-month Seasonal Rainfall (Wet/Dry: NDJFMA / MJJASO)",
+            "description": "Average rainfall for the dry season (May to October) and wet season (November to April), based on the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-rainfall-seasonal"
+          }
+        ]
+      },
+      {
+        "type": "category",
+        "label": "Minimum Air Temperature (Tmin)",
+        "nodes": [
+          {
+            "type": "dataset",
+            "label": "Legacy Annual Average Tmin",
+            "description": "Annual minimum air temperature map representing the 30-year climatology averaged over the years 1978 to 2007 (see Giambelluca et al., 2013).",
+            "link": "/climatology-legacy-tmin-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Annual Average Tmin",
+            "description": "This map represents the average minimum temperature across all months within the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmin-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "6-month Seasonal Tmin (Wet/Dry: NDJFMA / MJJASO)",
+            "description": "Average minimum temperature for the dry season (May to October) and wet season (November to April), based on the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmin-seasonal"
+          },
+          {
+            "type": "dataset",
+            "label": "Legacy Monthly Average Tmin",
+            "description": "Monthly minimum air temperature maps representing average values aggregated for each calendar month over the years 1920 to 2012 (see Giambelluca et al., 2013).",
+            "link": "/climatology-legacy-tmin-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Monthly Average Tmin",
+            "description": "These twelve maps represent the 30-year average of monthly minimum temperature of each respective calendar month within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmin-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Decadal (10-yr)",
+            "description": "10-year average of minimum temperature for each decade within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmin-decadal"
+          }
+        ]
+      },
+      {
+        "type": "category",
+        "label": "Maximum Air Temperature (Tmax)",
+        "nodes": [
+          {
+            "type": "dataset",
+            "label": "Legacy Annual Average Tmax",
+            "description": "Annual maximum air temperature map representing the 30-year climatology averaged over the years 1978 to 2007 (see Giambelluca et al., 2013).",
+            "link": "/climatology-legacy-tmax-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Annual Average Tmax",
+            "description": "This map represents the average maximum temperature across all months within the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmax-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "6-month Seasonal T-max (Wet/Dry: NDJFMA / MJJASO)",
+            "description": "Average maximum temperature for the dry season (May to October) and wet season (November to April), based on the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmax-seasonal"
+          },
+          {
+            "type": "dataset",
+            "label": "Legacy Monthly Average Tmax",
+            "description": "Monthly maximum air temperature maps representing average values aggregated for each calendar month over the years 1920 to 2012 (see Giambelluca et al., 2013).",
+            "link": "/climatology-legacy-tmax-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Monthly Average Tmax",
+            "description": "These twelve maps represent the 30-year average of monthly maximum temperature of each respective calendar month within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmax-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Decadal Average (10-yr)",
+            "description": "10-year average of maximum temperature for each decade within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmax-decadal"
+          }
+        ]
+      },
+      {
+        "type": "category",
+        "label": "Average Air Temperature (Tmean)",
+        "nodes": [
+          {
+            "type": "dataset",
+            "label": "Legacy Annual Average Tmean",
+            "description": "Annual mean air temperature map representing the 30-year climatology averaged over the years 1978 to 2007 (see Giambelluca et al., 2013).",
+            "link": "/climatology-legacy-tmean-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Annual Average Tmean",
+            "description": "This map represents the overall average temperature across all months within the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmean-annual"
+          },
+          {
+            "type": "dataset",
+            "label": "6-month Seasonal Tmean (Wet/Dry: NDJFMA / MJJASO)",
+            "description": "Overall average temperature for the dry season (May to October) and wet season (November to April), based on the 30-year contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmean-seasonal"
+          },
+          {
+            "type": "dataset",
+            "label": "Legacy Monthly Average Tmean",
+            "description": "Monthly mean air temperature maps representing average values aggregated for each calendar month over the years 1920 to 2012 (see Giambelluca et al., 2013).",
+            "link": "/climatology-legacy-tmean-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Monthly Average Tmean",
+            "description": "These twelve maps represent the 30-year overall average of temperature of each respective calendar month within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmean-monthly"
+          },
+          {
+            "type": "dataset",
+            "label": "Contemporary Decadal Average (10-yr)",
+            "description": "10-year average of overall temperature for each decade within the contemporary climatological period from 1991 to 2020.",
+            "link": "/climatology-contemporary-tmean-decadal"
+          }
+        ]
+      }
     ]
   }
 ]

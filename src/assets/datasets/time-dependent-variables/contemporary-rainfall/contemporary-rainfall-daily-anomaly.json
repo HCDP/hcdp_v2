@@ -1,0 +1,185 @@
+{
+  "id": "contemporary-rainfall-daily-anomaly",
+  "label": "Daily Contemporary Rainfall  Anomaly",
+  "datatypeLabel": "Rainfall Anomaly",
+  "description": "Daily rainfall anomaly from January 1990 to previous day. These maps represent the percent of normal of the station rainfall data interpolated using an automated optimized climate aided ordinary kriging from the expected mean daily rainfall map as defined by Giambelluca etal XX using the process ML cite.",
+  "layout": {
+    "schema": "timeseries",
+    "warnings": {
+      "experimental": true
+    },
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "day",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "stations",
+            "type": "stations",
+            "bind": [
+              "date",
+              "fill"
+            ],
+            "staticParams": {}
+          },
+          {
+            "id": "anomalyMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "anom"
+            }
+          },
+          {
+            "id": "metadata",
+            "type": "text",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "file": "metadata"
+            }
+          }
+        ],
+        "detailBlocks": [
+          {
+            "label": "Metadata",
+            "sourceType": "stream",
+            "source": "metadata"
+          }
+        ],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "rainfall",
+          "production": "new",
+          "period": "day"
+        },
+        "units": {
+          "units": [
+            {
+              "id": "percent",
+              "name": "Percent",
+              "shortName": "%",
+              "range": {
+                "standard": [
+                  0,
+                  10
+                ],
+                "limits": [
+                  0,
+                  null
+                ]
+              },
+              "palette": "increasing"
+            }
+          ]
+        },
+        "options": {
+          "defaults": {},
+          "controls": []
+        },
+        "mapLayers": [
+          {
+            "stream": "anomalyMap",
+            "label": "Anomaly Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          },
+          "txt": {
+            "label": "Text",
+            "ext": ".txt",
+            "description": "A plaintext file."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "anom",
+                "fileTag": "anom",
+                "label": "Anomaly Map",
+                "description": "The anomaly values for the gridded map.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "anom_se",
+                "fileTag": "anom_se",
+                "label": "Anomaly Standard Error",
+                "description": "The standard error values for the gridded map's anomaly values.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "metadata",
+                "fileTag": "metadata",
+                "label": "Metadata and Error Metrics",
+                "description": "Gridded map product metadata and error metrics.",
+                "fileType": "txt",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

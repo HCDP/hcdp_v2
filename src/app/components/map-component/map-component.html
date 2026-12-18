@@ -22,10 +22,7 @@
 
   <app-leaflet-color-scale
     [map]="readyMap"
-    [mapState]="typedDataset().mapState"
-    [label]="valueLabel()"
-    [dynamicRange]="mapRange()" 
-    (colorScale)="setColorScale($any($event))">
+    [label]="valueLabel()">
   </app-leaflet-color-scale>
 
   <app-leaflet-header

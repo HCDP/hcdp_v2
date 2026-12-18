@@ -3,29 +3,29 @@ import { Tab } from "../layout/tabs";
 import { HCDPTimeseriesData } from "./timeseries";
 import { Locations } from "../../components/tabs/locations/locations";
 import { DatasetOptions } from "../../components/tabs/dataset-options/dataset-options";
-import { Timeseries } from "../../components/tabs/timeseries/timeseries";
+import { Charts } from "../../components/tabs/charts/charts";
 import { ApiHandler } from "../../services/requests/api-handler";
 import { DateTime } from "luxon";
 import { firstValueFrom, map } from "rxjs";
 import { Period } from "./time";
-import { DataWarnings, DetailBlock, HCDPDatasetDefinition, HCDPLayout, OptionControlData, TimeseriesData, TimeseriesSchemaData, UnitBase, UnitValue } from "./recipe";
+import { DataWarnings, DetailBlock, HCDPDatasetDefinition, HCDPLayout, HCDPVisSchema, OptionControlData, StaticSchemaData, TimeseriesData, TimeseriesSchemaData, VisualizationData } from "./recipe";
 import { DataStreamManager } from "./dataStreams";
-import { DataStateController, OptionState } from "./stateController";
+import { DataStateController } from "./stateController";
 import { MapState } from "./mapState";
-import { ExportTimeseriesDataHandler } from "./export";
+import { ExportStaticDataHandler, ExportTimeseriesDataHandler } from "./export";
 import { LocationManager } from "./locationManager";
 import { TabManager } from "./tabManager";
 import { Configuration } from "../../services/configuration/configuration";
 import { Details } from "../../components/tabs/details/details";
-
+import { RangeHandler, UnitHandler } from "./units";
 
 
 export class HCDPDataset {
   private injector = inject(Injector);
   private requestManager = inject(ApiHandler);
   private config = inject(Configuration);
-  
-  private _data: Promise<HCDPDatasetVisualization>;
+
+  private _data: Promise<HCDPVisSubtypes>;
   private _active: WritableSignal<boolean> = signal(false);
 
   constructor(definition: HCDPDatasetDefinition) {
@@ -33,23 +33,25 @@ export class HCDPDataset {
     this._data = this.initializeData(id, label, datatypeLabel, description, layout);
   }
 
-  private async initializeData(id: string, label: string , datatypeLabel: string, description: string, visLayout: HCDPLayout) {
-    let { schema, data } = visLayout;
+  private async initializeData(id: string, label: string, datatypeLabel: string, description: string, visLayout: HCDPLayout): Promise<HCDPVisSubtypes> {
+    let { schema, warnings, data } = visLayout;
     switch(schema) {
       case "timeseries": {
-        let layout = data as TimeseriesSchemaData;
-        let { datasetParams, timeseries } = layout;
-        let range = await this.getDatasetRange(timeseries, datasetParams);
+        let castData = data as TimeseriesSchemaData;
+        let { visualization, timeseries } = castData;
+        let range = await this.getDatasetRange(timeseries, visualization.datasetParams);
         return runInInjectionContext(this.injector, () => {
-          return new HCDPDatasetTimeseriesVisualization(id, label, datatypeLabel, description, layout, { range }, this._active.asReadonly());
+          return new HCDPDatasetTimeseriesVisualization(id, label, datatypeLabel, description, castData, warnings, { range }, this._active.asReadonly());
         });
       }
       case "static": {
-        return new HCDPDatasetStaticVisualization("static", id, label, datatypeLabel, description, [], this._active.asReadonly()); 
+        return runInInjectionContext(this.injector, () => {
+          let castData = data as StaticSchemaData;
+          return new HCDPDatasetStaticVisualization(id, label, datatypeLabel, description, castData, warnings, this._active.asReadonly());
+        });
       }
     }
   }
-
 
   private async getDatasetRange(timeseries: TimeseriesData, datasetParams: Record<string, string>) {
     let rangeOverride = timeseries.range;
@@ -57,13 +59,13 @@ export class HCDPDataset {
     // if range override provided on both ends resolve directly with these values
     if(rangeOverride && rangeOverride[0] && rangeOverride[1]) {
       dateRange = (rangeOverride as [string, string]).map((isoDate: string) => {
-        return DateTime.fromISO(isoDate, { zone: this.config.timezone});
+        return DateTime.fromISO(isoDate, { zone: this.config.timezone });
       }) as [DateTime, DateTime];
     }
     // otherwise get range from API
     else {
       dateRange = await firstValueFrom(
-        this.requestManager.get<[string, string]>("/datasets/date/range", {params: datasetParams})
+        this.requestManager.get<[string, string]>("/datasets/date/range", { params: datasetParams })
         .pipe(
           map(
             (dates: [string, string]) => {
@@ -95,11 +97,11 @@ export class HCDPDataset {
   public deactivate() {
     this._active.set(false);
   }
-};
+}
 
 
 export abstract class HCDPDatasetVisualization {
-  public readonly type;
+  public abstract readonly type: HCDPVisSchema;
 
   private _id: string;
   private _label: string;
@@ -107,16 +109,109 @@ export abstract class HCDPDatasetVisualization {
   private _description: string;
   private _tabManager: TabManager;
   private _active: Signal<boolean>;
+  private _datasetParams: Record<string, string>;
+  private _warnings: DataWarnings | undefined;
+  private _unitHandler: UnitHandler;
+  private _rangeHandler: RangeHandler;
+  private _dataState: DataStateController;
+  private _dataStreamManager: DataStreamManager;
+  private _mapState: MapState;
+  private _locationManager: LocationManager;
+  private _detailBlocks: { label: string, source: ResourceRef<string> }[];
 
-  constructor(type: string, id: string, label: string, datatypeLabel: string, description: string, tabs: Tab[], active: Signal<boolean>) {
-    this.type = type;
-    this._tabManager = new TabManager(tabs);
-    this._active = active;
+  constructor(
+    id: string,
+    label: string,
+    datatypeLabel: string,
+    description: string,
+    tabs: Tab[],
+    visualization: VisualizationData,
+    warnings: DataWarnings | undefined,
+    active: Signal<boolean>
+  ) {
     this._id = id;
     this._label = label;
     this._datatypeLabel = datatypeLabel;
     this._description = description;
+    this._tabManager = new TabManager(tabs);
+    this._active = active;
+    this._warnings = warnings;
+
+    let { datasetParams, sources, detailBlocks, units, options, mapLayers } = visualization;
+    this._datasetParams = datasetParams;
+
+    this._unitHandler = new UnitHandler(units);
+    this._rangeHandler = new RangeHandler(units, this._unitHandler);
+    this._dataState = new DataStateController(active, options, this._unitHandler);
+    this._dataStreamManager = new DataStreamManager(datasetParams, sources, this._dataState, this._unitHandler);
+    this._mapState = new MapState(mapLayers, this._rangeHandler, this._unitHandler);
+    this._locationManager = new LocationManager();
+    this._detailBlocks = this.createDetailBlocks(detailBlocks ?? []);
   }
+
+  private createDetailBlocks(detailBlocks: DetailBlock[]) {
+    return detailBlocks.map((detailBlock: DetailBlock) => {
+      let source: ResourceRef<string>;
+      switch(detailBlock.sourceType) {
+        case "static": {
+          source = resource({
+            params: () => undefined,
+            loader: async () => "",
+            defaultValue: detailBlock.source
+          });
+          break;
+        }
+        case "stream": {
+          source = this._dataStreamManager.getStream(detailBlock.source);
+          break;
+        }
+      }
+      return {
+        label: detailBlock.label,
+        source
+      };
+    });
+  }
+
+  getParameterizedString(streams?: string[], exclude: string[] = []) {
+    let parameterizedString = this.id;
+    let excludeSet = new Set<string>([...exclude, ...Object.keys(this._datasetParams), "returnEmptyNotFound", "type"]);
+    if(streams) {
+      let consumed: Set<string> = new Set<string>();
+      for(let stream of streams) {
+        let streamParams = this._dataStreamManager.getStreamParams(stream)() ?? {};
+        for(let field in streamParams) {
+          // skip consumed fields
+          if(!excludeSet.has(field) && !consumed.has(field)) {
+            parameterizedString += `_${streamParams[field]}`;
+            consumed.add(field);
+          }
+        }
+      }
+    }
+    else {
+      for(let field of this._dataStreamManager.universalParams) {
+        if(!excludeSet.has(field)) {
+          let value = this._dataState.getControl(field)?.stringValue;
+          if(value) {
+            parameterizedString += `_${value}`;
+          }
+        }
+      }
+    }
+    return parameterizedString;
+  }
+
+  valueLabel(): string {
+    let label = this.datatypeLabel;
+    let unit = this._unitHandler.unit().shortName;
+    if(unit) {
+      label += ` (${unit})`;
+    }
+    return label;
+  }
+
+  abstract get exportData(): ExportTimeseriesDataHandler | ExportStaticDataHandler;
 
   get tabManager() {
     return this._tabManager;
@@ -141,180 +236,13 @@ export abstract class HCDPDatasetVisualization {
   get description() {
     return this._description;
   }
-};
-
-
-
-
-
-
-export class HCDPDatasetTimeseriesVisualization extends HCDPDatasetVisualization {
-  private static readonly DATE_CHUNK_SIZE =  2500;
-
-  private _timeseriesData: HCDPTimeseriesData;
-  private _dataState: DataStateController;
-  private _dataStreamManager: DataStreamManager;
-  private _mapState: MapState;
-  private _exportData: ExportTimeseriesDataHandler;
-  private _locationManager: LocationManager;
-  private _dateChunks: [DateTime, DateTime][];
-  private _unitData: UnitData;
-  private _datasetParams: Record<string, string>;
-  private _warnings: DataWarnings | undefined;
-  private _detailBlocks: { label: string, source: ResourceRef<string> }[];
-  
-
-  constructor(id: string, label: string, datatypeLabel: string, description: string, layout: TimeseriesSchemaData, initData: {range: [DateTime, DateTime]}, active: Signal<boolean>) {
-
-    let tabs: Tab[] = [
-      new Tab("details", "Details", Details),
-      new Tab("options", "Options", DatasetOptions),
-      new Tab("locations", "Locations", Locations),
-      new Tab("timeseries", "Charts", Timeseries)
-    ];
-    super("timeseries", id, label, datatypeLabel, description, tabs, active);
-    
-    let { datasetParams, streams, timeseries, options, mapLayers, exportData, unitSource, warnings, detailBlocks } = layout;
-    let { range } = initData;
-    let [ startDate, endDate ] = range;
-
-    this._datasetParams = datasetParams;
-    this._warnings = warnings;
-    
-    let defaultDate: DateTime;
-    if(timeseries.defaultDate) {
-      defaultDate = DateTime.fromISO(timeseries.defaultDate);
-    }
-    else {
-      defaultDate = endDate
-    }
-
-
-    let periodData = new Period(timeseries.period.unit, timeseries.period.interval);
-    let timeseriesData = new HCDPTimeseriesData(periodData, startDate, endDate);
-    this._timeseriesData = timeseriesData;
-
-    // add date control
-    let dateControl: OptionControlData<"date"> = {
-      id: "date",
-      label: "Date",
-      description: "The date represented by the data.",
-      type: "date",
-      values: timeseriesData
-    };
-    options.controls.unshift(dateControl);
-    // add default date value
-    options.defaults.date = timeseriesData.formatDate(defaultDate);
-
-    this._dataState = new DataStateController(active, options);
-    let { source, convertFrom } = unitSource;
-    if(typeof source === "string") {
-      let controller = this._dataState.getControl(source) as OptionState<"units"> | undefined;
-      if(!controller || controller.type !== "units") {
-        throw new Error(`Invalid unit controller specified: ${source}`);
-      }
-      this._unitData = {
-        units: controller.value,
-        convertFrom
-      };
-      
-    }
-    else {
-      this._unitData = {
-        units: signal<UnitValue>(source),
-        convertFrom
-      };
-    }
-    this._dataStreamManager = new DataStreamManager(datasetParams, streams, this._dataState, this._unitData);
-    this._mapState = new MapState(mapLayers, this._unitData);
-    this._exportData = new ExportTimeseriesDataHandler(exportData, datasetParams, this._timeseriesData);
-    this._locationManager = new LocationManager();
-
-    this.createDetailBlocks(detailBlocks ?? []);
-    this.createDateChunks();
-  }
-
-  private createDetailBlocks(detailBlocks: DetailBlock[]) {
-    this._detailBlocks = detailBlocks.map((detailBlock: DetailBlock) => {
-      let source: ResourceRef<string>;
-      switch(detailBlock.type) {
-        case "static": {
-          source = resource({
-            params: () => undefined,
-            loader: async () => "",
-            defaultValue: detailBlock.source
-          });
-          break;
-        }
-        case "stream": {
-          source = this._dataStreamManager.getStream(detailBlock.source);
-          break;
-        }
-      }
-      return {
-        label: detailBlock.label,
-        source
-      }
-    });
-  }
-
-  private createDateChunks(): void {
-    this._dateChunks = [];
-    let date = this._timeseriesData.start;
-    while(date < this._timeseriesData.end) {
-      let chunkEnd = this._timeseriesData.period.add(HCDPDatasetTimeseriesVisualization.DATE_CHUNK_SIZE, date);
-      if(chunkEnd > this._timeseriesData.end) {
-        chunkEnd = this._timeseriesData.end;
-      }
-      this._dateChunks.push([date, chunkEnd]);
-      date = chunkEnd;
-    }
-  }
-
-
-  getParameterizedString(streams?: string[], exclude: string[] = []) {
-    let parameterizedString = this.id;
-    let excludeSet = new Set<string>([...exclude, ...Object.keys(this._datasetParams), "returnEmptyNotFound", "type"]);
-    if(streams) {
-      let consumed: Set<string> = new Set<string>();
-      for(let stream of streams) {
-        let streamParams = this._dataStreamManager.getStreamParams(stream)() ?? {}
-        for(let field in streamParams) {
-          // skip consumed fields
-          if(!excludeSet.has(field) &&!consumed.has(field)) {
-            parameterizedString += `_${streamParams[field]}`;
-            consumed.add(field);
-          }
-        }
-      }
-    }
-    else {
-      for(let field of this._dataStreamManager.universalParams) {
-        if(!excludeSet.has(field)) {
-          let value = this._dataState.getControl(field)?.stringValue;
-          if(value) {
-            parameterizedString += `_${value}`;
-          }
-        }
-      }
-    }
-    return parameterizedString;
-  }
 
   get warnings() {
     return { ...(this._warnings ?? {}) };
   }
 
   get detailBlocks() {
-    return [...(this._detailBlocks ?? [])];
-  }
-
-  get exportData() {
-    return this._exportData;
-  }
-
-  get timeseriesData() {
-    return this._timeseriesData;
+    return [...this._detailBlocks];
   }
 
   get dataStreams() {
@@ -333,43 +261,151 @@ export class HCDPDatasetTimeseriesVisualization extends HCDPDatasetVisualization
     return this._locationManager;
   }
 
+  get unitHandler() {
+    return this._unitHandler;
+  }
+
+  get rangeHandler() {
+    return this._rangeHandler;
+  }
+}
+
+
+export class HCDPDatasetTimeseriesVisualization extends HCDPDatasetVisualization {
+  public override readonly type = "timeseries" as const;
+  private static readonly DATE_CHUNK_SIZE = 2500;
+
+  private _timeseriesData: HCDPTimeseriesData;
+  private _exportData: ExportTimeseriesDataHandler;
+  private _dateChunks: [DateTime, DateTime][];
+
+  constructor(
+    id: string,
+    label: string,
+    datatypeLabel: string,
+    description: string,
+    layout: TimeseriesSchemaData,
+    warnings: DataWarnings | undefined,
+    initData: { range: [DateTime, DateTime] },
+    active: Signal<boolean>
+  ) {
+    let tabs: Tab[] = [
+      new Tab("details", "Details", Details),
+      new Tab("options", "Options", DatasetOptions),
+      new Tab("locations", "Locations", Locations),
+      new Tab("charts", "Charts", Charts)
+    ];
+
+    let { visualization, timeseries, export: exportData } = layout;
+    let [startDate, endDate] = initData.range;
+
+    let config = inject(Configuration);
+    let defaultDate: DateTime;
+    if(timeseries.defaultDate) {
+      defaultDate = DateTime.fromISO(timeseries.defaultDate, { zone: config.timezone });
+    }
+    else {
+      defaultDate = endDate;
+    }
+
+    let periodData = new Period(timeseries.period.unit, timeseries.period.interval);
+    let timeseriesData = new HCDPTimeseriesData(periodData, startDate, endDate);
+
+    let dateControl: OptionControlData<"date"> = {
+      id: "date",
+      label: "Date",
+      description: "The date represented by the data.",
+      type: "date",
+      values: timeseriesData
+    };
+
+    let timeseriesVisualization: VisualizationData = {
+      ...visualization,
+      options: {
+        defaults: {
+          ...visualization.options.defaults,
+          date: timeseriesData.formatDate(defaultDate)
+        },
+        controls: [dateControl, ...visualization.options.controls]
+      }
+    };
+
+    super(id, label, datatypeLabel, description, tabs, timeseriesVisualization, warnings, active);
+
+    this._timeseriesData = timeseriesData;
+    this._exportData = new ExportTimeseriesDataHandler(exportData, visualization.datasetParams, this._timeseriesData);
+    this._dateChunks = this.createDateChunks();
+  }
+
+  private createDateChunks(): [DateTime, DateTime][] {
+    let chunks: [DateTime, DateTime][] = [];
+    let date = this._timeseriesData.start;
+    while(date <= this._timeseriesData.end) {
+      let chunkEnd = this._timeseriesData.period.add(HCDPDatasetTimeseriesVisualization.DATE_CHUNK_SIZE, date);
+      if(chunkEnd > this._timeseriesData.end) {
+        chunkEnd = this._timeseriesData.end;
+      }
+      chunks.push([date, chunkEnd]);
+      date = this._timeseriesData.period.add(1, chunkEnd);
+    }
+    return chunks;
+  }
+
+  override valueLabel(includePeriod: boolean = false): string {
+    let label = super.valueLabel();
+    if(includePeriod) {
+      let period = this._timeseriesData.period.getLabel("data");
+      period = `${period.charAt(0).toUpperCase()}${period.slice(1)}`;
+      return `${period} ${label}`;
+    }
+    return label;
+  }
+
+  override get exportData() {
+    return this._exportData;
+  }
+
+  get timeseriesData() {
+    return this._timeseriesData;
+  }
+
   get dateChunks() {
     return this._dateChunks;
   }
-
-  get unitData() {
-    return { ...this._unitData };
-  }
-
-  valueLabel(includePeriod: boolean = false) {
-    let datatype = this.datatypeLabel;
-    let unit = this._unitData.units().shortName;
-
-    let label = "";
-    if(includePeriod) {
-      let period = this.timeseriesData.period.getLabel("data");
-      period = `${period.charAt(0).toUpperCase()}${period.slice(1)}`;
-      label += `${period} `
-    }
-    label += `${datatype}`;
-    if(unit) {
-      label += ` (${unit})`;
-    }
-    
-    return label;
-  }
 }
+
 
 export class HCDPDatasetStaticVisualization extends HCDPDatasetVisualization {
-  
+  public override readonly type = "static" as const;
+
+  private _exportData: ExportStaticDataHandler;
+
+  constructor(
+    id: string,
+    label: string,
+    datatypeLabel: string,
+    description: string,
+    layout: StaticSchemaData,
+    warnings: DataWarnings | undefined,
+    active: Signal<boolean>
+  ) {
+    let tabs: Tab[] = [
+      new Tab("details", "Details", Details),
+      new Tab("options", "Options", DatasetOptions),
+      new Tab("locations", "Locations", Locations),
+      new Tab("charts", "Charts", Charts)
+    ];
+
+    let { visualization, export: exportData } = layout;
+    super(id, label, datatypeLabel, description, tabs, visualization, warnings, active);
+
+    this._exportData = new ExportStaticDataHandler(exportData, visualization.datasetParams);
+  }
+
+  override get exportData() {
+    return this._exportData;
+  }
 }
 
 
-
-export type HCDPVisSubtypes = HCDPDatasetTimeseriesVisualization;
-
-
-export interface UnitData {
-  units: Signal<UnitValue>,
-  convertFrom?: UnitBase
-}
+export type HCDPVisSubtypes = HCDPDatasetTimeseriesVisualization | HCDPDatasetStaticVisualization;

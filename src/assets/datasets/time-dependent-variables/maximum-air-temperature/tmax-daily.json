@@ -1,0 +1,283 @@
+{
+  "id": "tmax-daily",
+  "label": "Daily Maximum Air Temperature",
+  "datatypeLabel": "Maximum Temperature",
+  "description": "Daily maximum temperature from January 1, 1990 to the present. These maps represent the maximum temperature over the 24-hour period starting from midnight (00:00) on the target day to midnight at the end of day. The maximum temperature observations from all available weather stations on the target day are regressed against elevation to produce a linear model, which is used to estimate the maximum temperature at each location. (For method details, see Kodama et al. 2024.)",
+  "layout": {
+    "schema": "timeseries",
+    "data": {
+      "timeseries": {
+        "period": {
+          "unit": "day",
+          "interval": 1
+        }
+      },
+      "visualization": {
+        "sources": [
+          {
+            "id": "stations",
+            "type": "stations",
+            "bind": [
+              "date",
+              "fill"
+            ],
+            "staticParams": {}
+          },
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          },
+          {
+            "id": "metadata",
+            "type": "text",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "file": "metadata"
+            }
+          }
+        ],
+        "detailBlocks": [
+          {
+            "label": "Metadata",
+            "sourceType": "stream",
+            "source": "metadata"
+          }
+        ],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "temperature",
+          "aggregation": "max",
+          "period": "day"
+        },
+        "units": {
+          "convertFrom": "tempC",
+          "units": [
+            {
+              "id": "tempC",
+              "name": "Celsius",
+              "shortName": "°C",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -10,
+                  35
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            },
+            {
+              "id": "tempF",
+              "name": "Fahrenheit",
+              "shortName": "°F",
+              "system": "usc",
+              "palette": "sequential",
+              "reverseColors": true
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "fill": "partial"
+          },
+          "controls": [
+            {
+              "id": "fill",
+              "label": "Station Fill",
+              "description": "The type of processing the station data goes through. Data maps are generated using partially filled station data.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "partial",
+                  "label": "Partial Filled",
+                  "description": "This data has undergone QA/QC processing. Some missing/removed station values may be filled using statistical techniques to estimate the value for that station. These values are used to generate the gridded data maps."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "stations",
+            "label": "Station Data"
+          },
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          },
+          "txt": {
+            "label": "Text",
+            "ext": ".txt",
+            "description": "A plaintext file."
+          },
+          "csv": {
+            "label": "Comma-Separated Values",
+            "ext": ".csv",
+            "description": "A text-based file with data separated by commas."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  },
+                  {
+                    "id": "bi",
+                    "label": "Hawaiʻi",
+                    "description": "Data covering Hawaiʻi County."
+                  },
+                  {
+                    "id": "mn",
+                    "label": "Maui",
+                    "description": "Data covering Maui County."
+                  },
+                  {
+                    "id": "oa",
+                    "label": "Honolulu",
+                    "description": "Data covering Honolulu County."
+                  },
+                  {
+                    "id": "ka",
+                    "label": "Kauaʻi",
+                    "description": "Data covering Kauaʻi County."
+                  }
+                ]
+              },
+              {
+                "id": "units_rasters",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "c"
+                ],
+                "values": [
+                  {
+                    "id": "c",
+                    "label": "°C",
+                    "description": "Values in degrees Celsius."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Temperature Map",
+                "description": "A gridded temperature map representing the estimated temperature values over the state of Hawaiʻi.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "se",
+                "fileTag": "se",
+                "label": "Standard Error Map",
+                "description": "The standard error values for the gridded map data.",
+                "fileType": "tif",
+                "requires": [
+                  "metadata"
+                ],
+                "fileParams": {}
+              },
+              {
+                "id": "metadata",
+                "fileTag": "metadata",
+                "label": "Metadata and Error Metrics",
+                "description": "Gridded map product metadata and error metrics.",
+                "fileType": "txt",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          },
+          {
+            "properties": [
+              {
+                "id": "extent_stations",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "units_stations",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "c"
+                ],
+                "values": [
+                  {
+                    "id": "c",
+                    "label": "°C",
+                    "description": "Values in degrees Celsius."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "station_data_partial",
+                "fileTag": "station_data",
+                "label": "Partial Filled Station Data",
+                "description": "Processed station data including each station's metadata and values over a period of time.",
+                "fileType": "csv",
+                "requires": [],
+                "fileParams": {
+                  "fill": "partial"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

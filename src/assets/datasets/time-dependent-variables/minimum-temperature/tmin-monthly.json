@@ -1,83 +1,114 @@
 {
-  "id": "tmin_monthly",
-  "label": "Minimum Monthly Temperature (Tmin)",
-  "description": "Monthly-averaged minimum daily temperature from January 1990 to the previous month. These maps represent the average minimum temperature in a day during each month in the record. The daily minimum temperature maps are averaged over each month to produce the Monthly Minimum Temperature.",
+  "id": "tmin-monthly",
+  "label": "Monthly Minimum Air Temperature",
+  "datatypeLabel": "Minimum Temperature",
+  "description": "Monthly-averaged daily minimum temperature from January 1990 to the present. These maps represent the average minimum temperature in a day during each month in the record. The daily minimum temperature maps are averaged over each month to produce the Monthly Minimum Temperature.",
   "layout": {
     "schema": "timeseries",
     "data": {
-      "warnings": {},
-      "computeUnitConversionsFrom": "c",
-      "datasetParams": {
-        "location": "hawaii",
-        "datatype": "temperature",
-        "aggregation": "min",
-        "period": "month"
-      },
-      "streams": [
-        {
-          "id": "stations",
-          "type": "stations",
-          "bind": ["date", "fill"],
-          "staticParams": {}
-        },
-        {
-          "id": "dataMap",
-          "type": "raster",
-          "bind": ["date"],
-          "staticParams": {
-            "type": "data_map"
-          }
-        }
-      ],
-      "options": {
-        "defaults": {
-          "fill": "partial",
-          "units": "c"
-        },
-        "controls": [
-          {
-            "id": "fill",
-            "label": "Station Fill",
-            "description": "The type of processing the station data goes through. Data maps are generated using partially filled station data.",
-            "type": "list",
-            "values": [
-              {
-                "id": "partial",
-                "label": "Partial Filled",
-                "description": "This data has undergone QA/QC processing. Some missing/removed station values may be filled using statistical techniques to estimate the value for that station. These values are used to generate the gridded data maps."
-              }
-            ]
-          },
-          {
-            "id": "units",
-            "label": "Units",
-            "description": "The units the data are represented in.",
-            "type": "units",
-            "values": [
-              {
-                "id": "c",
-                "name": "Celcius",
-                "shortName": "°C",
-                "system": "metric"
-              },
-              {
-                "id": "f",
-                "name": "Fahrenheit",
-                "shortName": "°F",
-                "system": "usc"
-              }
-            ]
-          }
-        ]
-      },
       "timeseries": {
         "period": {
           "unit": "month",
           "interval": 1
         }
       },
-      "mapLayers": {
-        "layers": [
+      "visualization": {
+        "sources": [
+          {
+            "id": "stations",
+            "type": "stations",
+            "bind": [
+              "date",
+              "fill"
+            ],
+            "staticParams": {}
+          },
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "type": "data_map"
+            }
+          },
+          {
+            "id": "metadata",
+            "type": "text",
+            "bind": [
+              "date"
+            ],
+            "staticParams": {
+              "file": "metadata"
+            }
+          }
+        ],
+        "detailBlocks": [
+          {
+            "label": "Metadata",
+            "sourceType": "stream",
+            "source": "metadata"
+          }
+        ],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "temperature",
+          "aggregation": "min",
+          "period": "month"
+        },
+        "units": {
+          "convertFrom": "tempC",
+          "units": [
+            {
+              "id": "tempC",
+              "name": "Celsius",
+              "shortName": "°C",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -10,
+                  35
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            },
+            {
+              "id": "tempF",
+              "name": "Fahrenheit",
+              "shortName": "°F",
+              "system": "usc",
+              "palette": "sequential",
+              "reverseColors": true
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "fill": "partial"
+          },
+          "controls": [
+            {
+              "id": "fill",
+              "label": "Station Fill",
+              "description": "The type of processing the station data goes through. Data maps are generated using partially filled station data.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "partial",
+                  "label": "Partial Filled",
+                  "description": "This data has undergone QA/QC processing. Some missing/removed station values may be filled using statistical techniques to estimate the value for that station. These values are used to generate the gridded data maps."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
           {
             "stream": "stations",
             "label": "Station Data"
@@ -86,20 +117,14 @@
             "stream": "dataMap",
             "label": "Data Map"
           }
-        ],
-        "range": {
-          "standard": [-10, 35],
-          "limits": [null, null]
-        },
-        "colors": ["viridis", "monochromatic", "nwsRadar", "turbo"],
-        "defaultColor": "viridis"
+        ]
       },
-      "exportData": {
+      "export": {
         "fileTypes": {
           "tif": {
             "label": "GeoTIFF",
             "ext": ".tif",
-            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster based data/graphics including georeferencing information."
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
           },
           "txt": {
             "label": "Text",
@@ -107,9 +132,9 @@
             "description": "A plaintext file."
           },
           "csv": {
-            "label": "Comma Separated Values",
+            "label": "Comma-Separated Values",
             "ext": ".csv",
-            "description": "A text based file with data separated by commas."
+            "description": "A text-based file with data separated by commas."
           }
         },
         "files": [
@@ -119,33 +144,35 @@
                 "id": "extent_rasters",
                 "fieldTag": "extent",
                 "label": "Spatial Extent",
-                "description": "The area of coverage for the data",
-                "defaults": ["statewide"],
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
                 "values": [
                   {
                     "id": "statewide",
                     "label": "Statewide",
-                    "description": "Data covering the entire state of Hawaiʻi"
+                    "description": "Data covering the entire state of Hawaiʻi."
                   },
                   {
                     "id": "bi",
                     "label": "Hawaiʻi",
-                    "description": "Data covering Hawaiʻi county"
+                    "description": "Data covering Hawaiʻi County."
                   },
                   {
                     "id": "mn",
                     "label": "Maui",
-                    "description": "Data covering Maui county"
+                    "description": "Data covering Maui County."
                   },
                   {
                     "id": "oa",
                     "label": "Honolulu",
-                    "description": "Data covering Honolulu county"
+                    "description": "Data covering Honolulu County."
                   },
                   {
                     "id": "ka",
                     "label": "Kauaʻi",
-                    "description": "Data covering Kauaʻi county"
+                    "description": "Data covering Kauaʻi County."
                   }
                 ]
               },
@@ -153,13 +180,15 @@
                 "id": "units_rasters",
                 "fieldTag": "units",
                 "label": "Units",
-                "description": "The units the data are represented in",
-                "defaults": ["c"],
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "c"
+                ],
                 "values": [
                   {
                     "id": "c",
                     "label": "°C",
-                    "description": "Values in degrees celcius"
+                    "description": "Values in degrees Celsius."
                   }
                 ]
               }
@@ -168,10 +197,12 @@
               {
                 "id": "data_map",
                 "fileTag": "data_map",
-                "label": "Rainfall Map",
-                "description": "A gridded temperature map representing estimated temperature values over the state of Hawaiʻi.",
+                "label": "Temperature Map",
+                "description": "A gridded temperature map representing the estimated temperature values over the state of Hawaiʻi.",
                 "fileType": "tif",
-                "requires": ["metadata"],
+                "requires": [
+                  "metadata"
+                ],
                 "fileParams": {}
               },
               {
@@ -180,7 +211,9 @@
                 "label": "Standard Error Map",
                 "description": "The standard error values for the gridded map data.",
                 "fileType": "tif",
-                "requires": ["metadata"],
+                "requires": [
+                  "metadata"
+                ],
                 "fileParams": {}
               },
               {
@@ -200,13 +233,15 @@
                 "id": "extent_stations",
                 "fieldTag": "extent",
                 "label": "Spatial Extent",
-                "description": "The area of coverage for the data",
-                "defaults": ["statewide"],
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
                 "values": [
                   {
                     "id": "statewide",
                     "label": "Statewide",
-                    "description": "Data covering the entire state of Hawaiʻi"
+                    "description": "Data covering the entire state of Hawaiʻi."
                   }
                 ]
               },
@@ -214,13 +249,15 @@
                 "id": "units_stations",
                 "fieldTag": "units",
                 "label": "Units",
-                "description": "The units the data are represented in",
-                "defaults": ["c"],
+                "description": "The units the data are represented in.",
+                "defaults": [
+                  "c"
+                ],
                 "values": [
                   {
                     "id": "c",
                     "label": "°C",
-                    "description": "Values in degrees celcius"
+                    "description": "Values in degrees Celsius."
                   }
                 ]
               }
@@ -230,7 +267,7 @@
                 "id": "station_data_partial",
                 "fileTag": "station_data",
                 "label": "Partial Filled Station Data",
-                "description": "Processed station data including each station's metadata and values over a period of time",
+                "description": "Processed station data including each station's metadata and values over a period of time.",
                 "fileType": "csv",
                 "requires": [],
                 "fileParams": {

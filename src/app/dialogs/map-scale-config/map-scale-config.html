@@ -40,7 +40,7 @@
             <mat-label>Low Value</mat-label>
             <input matInput type="number" 
                    [disabled]="activePreset() !== 'custom' || lockMin()"
-                   [value]="customLow()"
+                   [value]="customRangeLow"
                    (blur)="updateCustomLow($event)">
           </mat-form-field>
         </div>
@@ -57,7 +57,7 @@
             <mat-label>High Value</mat-label>
             <input matInput type="number" 
                    [disabled]="activePreset() !== 'custom' || lockMax()"
-                   [value]="lockMax() ? mapRange[1] : (customHigh())"
+                   [value]="customRangeHigh"
                    (blur)="updateCustomHigh($event)">
           </mat-form-field>
         </div>

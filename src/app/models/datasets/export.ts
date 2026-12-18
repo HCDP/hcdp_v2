@@ -1,9 +1,29 @@
 import { DateTime } from "luxon";
-import { ExportData } from "./recipe";
+import { ExportData, HCDPVisSchema } from "./recipe";
 import { HCDPTimeseriesData } from "./timeseries";
 
-export class ExportDataHandler {
+export interface ExportFileGroupPayload {
+  fileParams: Record<string, string[]>;
+  files: string[];
+}
+
+export interface StaticExportPackageDetails {
+  fileData: ExportFileGroupPayload[];
+  params: Record<string, string>;
+}
+
+export interface TimeseriesExportPackageDetails extends StaticExportPackageDetails {
+  dates: {
+    start: string;
+    end: string;
+    unit: string;
+    interval: number;
+  };
+}
+
+export abstract class ExportDataHandler {
   private static readonly IN_SITE_EXPORT_MAX = 150;
+  public abstract readonly type: HCDPVisSchema;
 
   protected _exportData: ExportData;
 
@@ -51,7 +71,7 @@ export class ExportDataHandler {
       this._fileSelectState.add(fileId);
     }
     else {
-      this._fileSelectState.delete(fileId)
+      this._fileSelectState.delete(fileId);
     }
   }
 
@@ -62,11 +82,11 @@ export class ExportDataHandler {
   protected estimateNumFiles() {
     let numFiles = 0;
     for(let group of this._exportData.files) {
-      let groupProps = 0;
-      let groupFiles = 0
+      let groupProps = 1;
+      let groupFiles = 0;
       for(let property of group.properties) {
         let numProps = this._filePropertyState[property.id].size;
-        groupProps += numProps;
+        groupProps *= numProps;
       }
       for(let file of group.files) {
         if(this._fileSelectState.has(file.id)) {
@@ -84,7 +104,6 @@ export class ExportDataHandler {
     return numFiles > ExportDataHandler.IN_SITE_EXPORT_MAX;
   }
 
-  
   // --- sendToEmail ---
   get sendToEmail(): boolean {
     return this._sendToEmail;
@@ -94,17 +113,15 @@ export class ExportDataHandler {
     this._sendToEmail = value;
   }
 
-
-
-  public getExportPackageGroupDetails() {
-    let data: any = {
+  public getExportPackageGroupDetails(): StaticExportPackageDetails {
+    let data: StaticExportPackageDetails = {
       fileData: [],
       params: this._datasetParams
     };
 
     for(let group of this._exportData.files) {
       let fileParams: Record<string, string[]> = {};
-      let files = [];
+      let files: string[] = [];
       // get properties for this group
       for(let property of group.properties) {
         let values = [...this._filePropertyState[property.id]];
@@ -130,25 +147,20 @@ export class ExportDataHandler {
           files
         });
       }
-      
     }
     return data;
   }
-
 }
 
 
-
-
-
 export class ExportTimeseriesDataHandler extends ExportDataHandler {
-  private _timeseriesData: HCDPTimeseriesData;
+  public override readonly type = "timeseries" as const;
 
+  private _timeseriesData: HCDPTimeseriesData;
   private _dateState: {
     start: DateTime,
     end: DateTime
-  }
-
+  };
 
   constructor(exportData: ExportData, datasetParams: Record<string, string>, timeseriesData: HCDPTimeseriesData) {
     super(exportData, datasetParams);
@@ -162,10 +174,10 @@ export class ExportTimeseriesDataHandler extends ExportDataHandler {
     this._dateState = {
       start: defaultStart,
       end: timeseriesData.end
-    }
+    };
   }
 
-  get startDate() { 
+  get startDate() {
     return this._timeseriesData.start;
   }
 
@@ -177,7 +189,6 @@ export class ExportTimeseriesDataHandler extends ExportDataHandler {
     return this._timeseriesData.period;
   }
 
-  
   public checkStartDateState() {
     return this._dateState.start;
   }
@@ -194,7 +205,6 @@ export class ExportTimeseriesDataHandler extends ExportDataHandler {
     this._dateState.end = date;
   }
 
-
   // Overrides
 
   protected override estimateNumFiles(): number {
@@ -208,18 +218,32 @@ export class ExportTimeseriesDataHandler extends ExportDataHandler {
     return numPeriods * numFilesPerPeriod;
   }
 
-  public override getExportPackageGroupDetails() {
-    let data = super.getExportPackageGroupDetails();
+  public override getExportPackageGroupDetails(): TimeseriesExportPackageDetails {
+    let baseData = super.getExportPackageGroupDetails();
     let periodData = this._timeseriesData.period;
-    let {unit, interval} = periodData;
+    let { unit, interval } = periodData;
     let start = periodData.formatDate(this._dateState.start);
     let end = periodData.formatDate(this._dateState.end);
-    data.dates = {
-      start,
-      end,
-      unit,
-      interval 
-    }
-    return data;
+    return {
+      ...baseData,
+      dates: {
+        start,
+        end,
+        unit,
+        interval
+      }
+    };
   }
 }
+
+
+export class ExportStaticDataHandler extends ExportDataHandler {
+  public override readonly type = "static" as const;
+
+  constructor(exportData: ExportData, datasetParams: Record<string, string>) {
+    super(exportData, datasetParams);
+  }
+}
+
+
+export type ExportSubtypes = ExportTimeseriesDataHandler | ExportStaticDataHandler;

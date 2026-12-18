@@ -1,12 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Service } from '@angular/core';
 import { DateTimeUnit } from 'luxon';
 import { UNIT_PRECEDENT } from '../../models/datasets/time';
 
 // "year" | "quarter" | "month" | "week" | "day" | "hour" | "minute" | "second" | "millisecond"
 
-@Injectable({
-  providedIn: 'root',
-})
+@Service()
 export class DateFormatHelper {
   dateUnit: string;
 

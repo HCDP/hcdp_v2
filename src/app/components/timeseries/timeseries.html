@@ -1,0 +1,57 @@
+<mat-card class="map-stats-card">
+  <mat-card-header>
+    <div mat-card-avatar class="header-icon">
+      <mat-icon color="primary">analytics</mat-icon>
+    </div>
+    <mat-card-title>{{label()}}</mat-card-title>
+    <mat-card-subtitle>{{subtext()}}</mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    @if(!hasSelection()) {
+      <div class="empty-state-container">
+        <h2>Select a location on the map to view a timeseries of its data</h2>
+      </div>
+    }
+    @else {
+      @if(isLoading()) {
+        <div class="loading-container">
+          <h3>Loading Timeseries Data...</h3>
+          <mat-spinner diameter="24"></mat-spinner>
+        </div>
+      }
+
+      @if(hasData()) {
+        <div>
+          <app-timeseries-chart
+            [dataStream]="dataStream()"
+            [timeseriesData]="timeseriesData()"
+            [dataLabel]="subtext()"
+            [date]="date()"
+            (viewportStats)="setViewportstats($event)"
+            [downloadName]="tsExportName()">
+          </app-timeseries-chart>
+
+          <div class="stats-grid">
+            @for(element of graphStats(); track element.metric) {
+              <div class="stat-block">
+                <span class="stat-label">{{ element.metric }}</span>
+                <span class="stat-value">{{ element.value | number:'1.2-2' }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+      @else if(hasError()) {
+        <div class="empty-state-container">
+          <p>Failed to load timeseries data for the selected location.</p>
+        </div>
+      }
+      @else if(hasNoData()) {
+        <div class="empty-state-container">
+          <p>No timeseries data available for the selected location.</p>
+        </div>
+      }
+    }
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,271 @@
+{
+  "id": "ds-dynamical-temperature-annual",
+  "label": "Dynamically Downscaled Annual Air Temperature Projections",
+  "datatypeLabel": "Temperature",
+  "description": "Mean annual air temperature maps for Present Day (observation-based 1957-1981 baseline from Giambelluca et al., 2014) and Late-Century (2080-2099), calculated by adding HRCM simulated temperature changes under RCP4.5 and RCP8.5 to the baseline map.",
+  "layout": {
+    "schema": "static",
+    "data": {
+      "visualization": {
+        "sources": [
+          {
+            "id": "dataMap",
+            "type": "raster",
+            "bind": [
+              "model",
+              "period",
+              "units"
+            ],
+            "staticParams": {}
+          }
+        ],
+        "detailBlocks": [],
+        "datasetParams": {
+          "location": "hawaii",
+          "datatype": "downscaling_temperature",
+          "dsm": "dynamical"
+        },
+        "units": {
+          "defaultValue": "change_celcius",
+          "units": [
+            {
+              "id": "change_celcius",
+              "name": "Absolute Change Celsius",
+              "shortName": "°C change",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  1.25,
+                  4.25
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "increasing"
+            },
+            {
+              "id": "change_fahrenheit",
+              "name": "Absolute Change Fahrenheit",
+              "shortName": "°F change",
+              "system": "usc",
+              "range": {
+                "standard": [
+                  2.25,
+                  7.65
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "increasing"
+            },
+            {
+              "id": "prediction_celcius",
+              "name": "Value Celsius",
+              "shortName": "°C",
+              "system": "metric",
+              "range": {
+                "standard": [
+                  -10,
+                  35
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            },
+            {
+              "id": "prediction_fahrenheit",
+              "name": "Value Fahrenheit",
+              "shortName": "°F",
+              "system": "usc",
+              "range": {
+                "standard": [
+                  14,
+                  95
+                ],
+                "limits": [
+                  null,
+                  null
+                ]
+              },
+              "palette": "sequential",
+              "reverseColors": true
+            }
+          ]
+        },
+        "options": {
+          "defaults": {
+            "model": "rcp45",
+            "period": "end"
+          },
+          "controls": [
+            {
+              "id": "model",
+              "label": "Future Scenario",
+              "description": "The climate model used to predict future data.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "rcp45",
+                  "label": "RCP 4.5",
+                  "description": "A climate scenario assuming peak emissions around 2040. This scenario approximates a rise in global temperature by between 2.5 and 3°C by the year 2100."
+                },
+                {
+                  "id": "rcp85",
+                  "label": "RCP 8.5",
+                  "description": "A worst-case climate scenario assuming continuously rising rates of emissions. This scenario approximates a rise in global temperature of about 5°C by the year 2100."
+                }
+              ]
+            },
+            {
+              "id": "period",
+              "label": "Data Period",
+              "description": "The period of coverage for the data to display, including baseline present day data and future projections.",
+              "type": "list",
+              "values": [
+                {
+                  "id": "present",
+                  "label": "Present Day",
+                  "description": "Present day baseline values based on recorded climate data."
+                },
+                {
+                  "id": "end",
+                  "label": "Late-Century (2080-2099)",
+                  "description": "Late-century (2080-2099) projections."
+                }
+              ]
+            }
+          ]
+        },
+        "mapLayers": [
+          {
+            "stream": "dataMap",
+            "label": "Data Map"
+          }
+        ]
+      },
+      "export": {
+        "fileTypes": {
+          "tif": {
+            "label": "GeoTIFF",
+            "ext": ".tif",
+            "description": "GeoTIFF files are a variant of the TIFF file format which is used to store raster-based data/graphics including georeferencing information."
+          }
+        },
+        "files": [
+          {
+            "properties": [
+              {
+                "id": "extent_rasters",
+                "fieldTag": "extent",
+                "label": "Spatial Extent",
+                "description": "The area of coverage for the data.",
+                "defaults": [
+                  "statewide"
+                ],
+                "values": [
+                  {
+                    "id": "statewide",
+                    "label": "Statewide",
+                    "description": "Data covering the entire state of Hawaiʻi."
+                  }
+                ]
+              },
+              {
+                "id": "model_rasters",
+                "fieldTag": "model",
+                "label": "Future Scenario",
+                "description": "The climate model used to predict future data.",
+                "defaults": [
+                  "rcp45"
+                ],
+                "values": [
+                  {
+                    "id": "rcp45",
+                    "label": "RCP 4.5",
+                    "description": "A climate scenario assuming peak emissions around 2040. This scenario approximates a rise in global temperature by between 2.5 and 3°C by the year 2100."
+                  },
+                  {
+                    "id": "rcp85",
+                    "label": "RCP 8.5",
+                    "description": "A worst-case climate scenario assuming continuously rising rates of emissions. This scenario approximates a rise in global temperature of about 5°C by the year 2100."
+                  }
+                ]
+              },
+              {
+                "id": "units_rasters",
+                "fieldTag": "units",
+                "label": "Units",
+                "description": "The units and map type the data are represented in.",
+                "defaults": [
+                  "change_celcius"
+                ],
+                "values": [
+                  {
+                    "id": "change_celcius",
+                    "label": "Absolute Change Celsius",
+                    "description": "Projected change in temperature in degrees Celsius relative to present day conditions."
+                  },
+                  {
+                    "id": "change_fahrenheit",
+                    "label": "Absolute Change Fahrenheit",
+                    "description": "Projected change in temperature in degrees Fahrenheit relative to present day conditions."
+                  },
+                  {
+                    "id": "prediction_celcius",
+                    "label": "Value Celsius",
+                    "description": "Present day or projected future average temperature values in degrees Celsius."
+                  },
+                  {
+                    "id": "prediction_fahrenheit",
+                    "label": "Value Fahrenheit",
+                    "description": "Present day or projected future average temperature values in degrees Fahrenheit."
+                  }
+                ]
+              },
+              {
+                "id": "period_rasters",
+                "fieldTag": "period",
+                "label": "Data Period",
+                "description": "The period of coverage for the data to display, including baseline present day data and future projections.",
+                "defaults": [
+                  "end"
+                ],
+                "values": [
+                  {
+                    "id": "present",
+                    "label": "Present Day",
+                    "description": "Present day baseline values based on recorded climate data."
+                  },
+                  {
+                    "id": "end",
+                    "label": "Late-Century (2080-2099)",
+                    "description": "Late-century (2080-2099) projections."
+                  }
+                ]
+              }
+            ],
+            "files": [
+              {
+                "id": "data_map",
+                "fileTag": "data_map",
+                "label": "Temperature Map",
+                "description": "A gridded temperature map representing estimated present day values, predicted future values, or projected changes relative to present day conditions.",
+                "fileType": "tif",
+                "requires": [],
+                "fileParams": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
