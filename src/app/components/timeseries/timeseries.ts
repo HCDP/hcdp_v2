@@ -56,7 +56,20 @@ export class Timeseries {
   });
 
   label = computed(() => {
-    return this.dataset().label;
+    const dataset = this.dataset();
+    const location = dataset.locationManager.location();
+
+    if(!location) {
+      return dataset.label;
+    }
+
+    if(location.type === "map") {
+      const { lat, lng } = location.location;
+      return `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+    }
+
+    const { name, skn } = location.location;
+    return name ? `${name} (SKN: ${skn})` : `Station (SKN: ${skn})`;
   });
 
   subtext = computed(() => {

@@ -28,3 +28,36 @@
     padding-top: 5px;
   }
 }
+
+:host ::ng-deep .plotly-chart {
+  .modebar {
+    top: 6px;
+    right: 6px;
+  }
+
+  .modebar-group {
+    background-color: #ffffff !important;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    border-radius: 4px;
+    padding: 2px;
+  }
+
+  .modebar-btn {
+    background-color: #ffffff;
+    border-radius: 3px;
+    opacity: 1 !important;
+
+    svg,
+    svg path {
+      fill: #000000 !important;
+    }
+
+    &:hover {
+      background-color: #e6e6e6;
+    }
+
+    &.active {
+      background-color: #cfcfcf;
+    }
+  }
+}
