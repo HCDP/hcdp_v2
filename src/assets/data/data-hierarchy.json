@@ -161,7 +161,7 @@
       },
       {
         "type": "category",
-        "label": "Ignition Probability",
+        "label": "Wildfire Potential Index",
         "nodes": [
           {
             "type": "dataset",
