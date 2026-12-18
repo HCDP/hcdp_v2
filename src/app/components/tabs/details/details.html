@@ -49,7 +49,7 @@
         }
         @else {
           @if(detailBlock.source.value() | parseDetailBlock; as parsed) {
-            @if(parsed.type === 'tsv') {
+            @if(parsed.type === 'table') {
               <div class="tsv-table-container">
                 <table class="tsv-table">
                   <thead>
@@ -71,7 +71,7 @@
                 </table>
               </div>
             }
-            @else {
+            @else if(parsed.type === 'text') {
               <div class="document-content">
                 @for(line of parsed.lines; track $index) {
                   <p class="detail-block-line">{{ line }}</p>
