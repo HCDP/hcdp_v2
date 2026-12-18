@@ -78,8 +78,8 @@ export class DatasetFactory {
     "spi-36-month": "assets/datasets/time-dependent-variables/standardized-precipitation-index/spi-36-month.json",
     "spi-60-month": "assets/datasets/time-dependent-variables/standardized-precipitation-index/spi-60-month.json",
     "ndvi-daily": "assets/datasets/time-dependent-variables/ndvi/ndvi-daily.json",
-    "ignition-probability-daily": "assets/datasets/time-dependent-variables/ignition-probability/ignition-probability-daily.json",
-    "ignition-probability-forecast": "assets/datasets/time-dependent-variables/ignition-probability/ignition-probability-forecast.json",
+    "wildfire-potential-index-daily": "assets/datasets/time-dependent-variables/wildfire-potential-index/wildfire-potential-index-daily.json",
+    "wildfire-potential-index-forecast": "assets/datasets/time-dependent-variables/wildfire-potential-index/wildfire-potential-index-forecast.json",
 
     // Climate Averages — Rainfall
     "climatology-legacy-rainfall-annual": "assets/datasets/climate-averages/rainfall/climatology-legacy-rainfall-annual.json",

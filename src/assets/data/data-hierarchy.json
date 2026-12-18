@@ -167,13 +167,13 @@
             "type": "dataset",
             "label": "Daily",
             "description": "The Wildfire Potential Index represents the probability that a wildfire exceeding 8 acres of burn area will occur as a result of an ignition. These probabilities are computed using a random forest model which uses climate (maximum temperature, relative humidity, antecedent rainfall) and land cover (Normalized Difference Vegetation Index, fractional land cover) variables to estimate the likelihood of large fire development based on the current environmental conditions. (For method details, see Thi Kieu Tran et al. 2026.)",
-            "link": "/ignition-probability-daily"
+            "link": "/wildfire-potential-index-daily"
           },
           {
             "type": "dataset",
             "label": "Forecast",
             "description": "The daily Wildfire Potential Index is extended to a 1-, 2-, and 3-day forecast using a Long Short-term Memory (LSTM) model. The forecast maps represent the same metrics as the daily version but for up to three days ahead of the selected date.",
-            "link": "/ignition-probability-forecast"
+            "link": "/wildfire-potential-index-forecast"
           }
         ]
       },
