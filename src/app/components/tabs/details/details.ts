@@ -4,10 +4,11 @@ import { HCDPVisSubtypes } from '../../../models/datasets/dataset';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ParseDetailBlockPipe } from "../../../pipes/parse-detail-block-pipe";
 
 @Component({
   selector: 'app-details',
-  imports: [MatCardModule, MatProgressSpinnerModule],
+  imports: [MatCardModule, MatProgressSpinnerModule, ParseDetailBlockPipe],
   templateUrl: './details.html',
   styleUrl: './details.scss',
 })
