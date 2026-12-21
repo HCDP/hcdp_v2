@@ -19,7 +19,8 @@ import { LeafletHeader } from '../controls/leaflet/leaflet-header/leaflet-header
 import { FormsModule } from '@angular/forms';
 import { ThrottleHandler } from '../../models/util/util';
 import { ExperimentalBanner } from '../controls/experimental-banner/experimental-banner';
-import { MapScaleExpose } from '../../services/controlHelpers/map-scale-expose';
+import { MapScaleExpose } from '../../services/map/map-scale-expose';
+import { MapView } from "../../services/map/map-view";
 
 @Component({
   selector: 'app-map-component',
@@ -33,6 +34,7 @@ export class MapComponent {
   private assetService = inject(AssetManager);
   private config = inject(Configuration);
   private scaleService = inject(MapScaleExpose);
+  private mapViewService = inject(MapView);
   private destroyRef = inject(DestroyRef);
 
   private resizeThrottle = new ThrottleHandler(100);
@@ -353,6 +355,21 @@ export class MapComponent {
     });
 
     this.invalidateSize();
+
+    const syncViewport = () => {
+      const size = map.getSize();
+      if(size.x <= 0 || size.y <= 0) {
+        return;
+      }
+      this.mapViewService.setViewport({
+        bounds: map.getBounds(),
+        center: map.getCenter(),
+        zoom: map.getZoom()
+      });
+    };
+    map.on("moveend resize", syncViewport);
+    syncViewport();
+
     L.control.scale({
       position: 'bottomleft',
       maxWidth: 200

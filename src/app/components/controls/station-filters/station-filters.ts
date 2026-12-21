@@ -12,6 +12,8 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HCDPStationDataManager, StationDataField, StationFilter } from '../../../models/datasets/stations';
 import { StationFormatHelper } from '../../../services/stations/station-format-helper';
+import { MapView } from '../../../services/map/map-view';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 
 @Component({
   selector: 'app-station-filters',
@@ -27,7 +29,8 @@ import { StationFormatHelper } from '../../../services/stations/station-format-h
     MatChipsModule,
     MatCardModule,
     MatDividerModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatCheckboxModule
   ],
   templateUrl: './station-filters.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -35,6 +38,7 @@ import { StationFormatHelper } from '../../../services/stations/station-format-h
 })
 export class StationFilters {
   private formatHelper = inject(StationFormatHelper);
+  private mapView = inject(MapView);
 
   manager = input.required<HCDPStationDataManager>();
 
@@ -47,6 +51,10 @@ export class StationFilters {
   negateInput = signal<boolean>(false);
 
   // --- COMPUTED ---
+
+  isViewportFilterActive = computed(() => {
+    return this.manager().viewportFilter !== null;
+  });
 
   availableFields = computed(() => {
     const dataMap = this.manager().stationData;
@@ -132,6 +140,15 @@ export class StationFilters {
   });
 
   // --- METHODS ---
+
+  onViewportFilterChange(checked: boolean) {
+    if(checked) {
+      this.manager().setViewportFilter(this.mapView.bounds);
+    }
+    else {
+      this.manager().removeViewportFilter();
+    }
+  }
 
   onFieldChange() {
     this.selectedStringValues.set([]);

@@ -1,4 +1,5 @@
-import { signal, WritableSignal } from "@angular/core"
+import { computed, Signal, signal, WritableSignal } from "@angular/core"
+import * as L from "leaflet"
 
 export interface RawStationData<T = RawStationMetadata | StationValue> {
   name: string,
@@ -69,8 +70,9 @@ export class StationData {
 
 export class HCDPStationDataManager {
   private dataMap: Record<string, StationData>;
-  private _stationFilters: StationFilter[];
-  private _filteredStationsSignal: WritableSignal<StationData[]>;
+  private _stationFilters: WritableSignal<StationFilter[]>;
+  private _viewportFilter: WritableSignal<StationViewportFilter | null>;
+  private _filteredStationsSignal: Signal<StationData[]>;
 
   constructor(metadata: Record<string, StationMetadata>, values: StationValue[]) {
     this.dataMap = {};
@@ -81,8 +83,9 @@ export class HCDPStationDataManager {
       let stationData: StationData = new StationData(valueMetadata, value.value);
       this.dataMap[skn] = stationData;
     }
-    this._stationFilters = [];
-    this._filteredStationsSignal = signal(Object.values(this.dataMap));
+    this._stationFilters = signal([]);
+    this._viewportFilter = signal(null);
+    this._filteredStationsSignal = computed(() => this.computeFilteredStations());
   }
 
   get stationData() {
@@ -98,44 +101,71 @@ export class HCDPStationDataManager {
   }
 
   get stationFilters() {
-    return this._stationFilters;
+    return this._stationFilters();
+  }
+
+  get viewportFilter() {
+    return this._viewportFilter();
   }
 
 
   addFilter(field: StationDataField, type: "value" | "range", values: string[] | [number, number], negate: boolean = false) {
     let filter = new StationFilter(field, type, values, negate);
-    this._stationFilters.push(filter);
-    this.filterValues();
+    this._stationFilters.update(filters => [...filters, filter]);
     return filter;
   }
 
   removeFilter(filter: StationFilter) {
-    let success = false;
-    let index = this._stationFilters.indexOf(filter);
+    let current = this._stationFilters();
+    let index = current.indexOf(filter);
     if(index >= 0) {
-      this._stationFilters.splice(index, 1);
-      success = true;
+      let next = [...current];
+      next.splice(index, 1);
+      this._stationFilters.set(next);
+      return true;
     }
-    this.filterValues();
-    return success;
+    return false;
   }
 
-  private filterValues() {
-    let filteredStations = [];
+  setViewportFilter(bounds: Signal<L.LatLngBounds | null>) {
+    let filter = new StationViewportFilter(bounds);
+    this._viewportFilter.set(filter);
+    return filter;
+  }
+
+  removeViewportFilter() {
+    let hadFilter = this._viewportFilter() !== null;
+    this._viewportFilter.set(null);
+    return hadFilter;
+  }
+
+  private computeFilteredStations(): StationData[] {
+    let filters = this._stationFilters();
+    let viewportFilter = this._viewportFilter();
+    if(viewportFilter) {
+      viewportFilter.bounds;
+    }
+
+    let filteredStations: StationData[] = [];
     for(let id in this.dataMap) {
       let stationData = this.dataMap[id];
       let pass = true;
-      for(let filter of this._stationFilters) {
-        if(!filter.match(stationData)) {
-          pass = false;
-          break;
+      if(viewportFilter && !viewportFilter.match(stationData)) {
+        pass = false;
+      }
+      if(pass) {
+        for(let filter of filters) {
+          if(!filter.match(stationData)) {
+            pass = false;
+            break;
+          }
         }
       }
       if(pass) {
         filteredStations.push(stationData);
       }
     }
-    this._filteredStationsSignal.set(filteredStations);
+    return filteredStations;
   }
 }
 
@@ -191,5 +221,29 @@ export class StationFilter {
 
   get negate(): boolean {
     return this._negate;
+  }
+}
+
+export class StationViewportFilter {
+  private _bounds: Signal<L.LatLngBounds | null>;
+
+  constructor(bounds: Signal<L.LatLngBounds | null>) {
+    this._bounds = bounds;
+  }
+
+  match(stationData: StationData): boolean {
+    let bounds = this._bounds();
+    if(!bounds) {
+      return true;
+    }
+    let { lat, lng } = stationData.metadata;
+    if(!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return false;
+    }
+    return bounds.contains([lat, lng]);
+  }
+
+  get bounds(): L.LatLngBounds | null {
+    return this._bounds();
   }
 }

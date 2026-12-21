@@ -4,8 +4,15 @@
   </mat-card-header>
 
   <mat-card-content>
+    <div class="viewport-lock-control">
+      <mat-checkbox
+        [checked]="isViewportFilterActive()"
+        (change)="onViewportFilterChange($event.checked)">
+        Filter stations in map viewport
+      </mat-checkbox>
+    </div>
+
     <div class="filter-form-grid">
-      
       <mat-form-field appearance="outline">
         <mat-label>Field to filter</mat-label>
         <mat-select [(ngModel)]="selectedField" (selectionChange)="onFieldChange()">

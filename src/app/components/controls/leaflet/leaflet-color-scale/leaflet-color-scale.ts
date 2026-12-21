@@ -2,7 +2,7 @@ import { Component, effect, inject, input, ElementRef, viewChild, ChangeDetectio
 import { Control, ControlPosition, Map } from 'leaflet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule}  from '@angular/material/icon';
-import { MapScaleExpose } from "../../../../services/controlHelpers/map-scale-expose";
+import { MapScaleExpose } from "../../../../services/map/map-scale-expose";
 import { ColorScaleDisplay } from '../color-scale-display/color-scale-display';
 
 @Component({

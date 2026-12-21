@@ -6,7 +6,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
-import { MapScaleExpose } from '../../../services/controlHelpers/map-scale-expose';
+import { MapScaleExpose } from '../../../services/map/map-scale-expose';
 import { MatButtonModule } from '@angular/material/button';
 
 @Component({
