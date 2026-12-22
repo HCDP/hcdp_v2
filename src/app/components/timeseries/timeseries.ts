@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, resource, signal, untracked, ChangeDetectionStrategy, input } from "@angular/core";
+import { Component, computed, effect, inject, resource, signal, untracked, ChangeDetectionStrategy, input, DestroyRef } from "@angular/core";
 import { TimeseriesChart } from "../controls/timeseries-chart/timeseries-chart";
 import { HCDPDatasetTimeseriesVisualization } from "../../models/datasets/dataset";
 import { DateTime } from "luxon";
@@ -7,7 +7,6 @@ import { ApiHandler } from "../../services/requests/api-handler";
 import { firstValueFrom, map } from "rxjs";
 import { DataStreamType } from "../../models/datasets/recipe";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
-import { RasterData } from "../../models/leaflet/rasterData";
 import { DecimalPipe } from "@angular/common";
 import { MatTableModule } from "@angular/material/table";
 import { MatCardModule } from "@angular/material/card";
@@ -25,37 +24,44 @@ import { UnitHandler } from "../../models/datasets/units";
   styleUrl: "./timeseries.scss"
 })
 export class Timeseries {
-  apiHandler = inject(ApiHandler);
+  private apiHandler = inject(ApiHandler);
 
   dataset = input.required<HCDPDatasetTimeseriesVisualization>();
 
-  private cachedRawData: Map<DateTime, number> | null = null;
-  private lastTimeseriesInfo: TimeseriesInfo | null = null;
 
-  displayedColumns: string[] = ["metric", "value"];
+  private destroyRef = inject(DestroyRef);
 
-  dataStream = signal<Map<DateTime, number> | null>(null);
-  timeseriesInfo = signal<TimeseriesInfo | null>(null);
-  graphStats = signal<{
+  private timeseriesInfo = signal<TimeseriesInfo | null>(null);
+  protected graphStats = signal<{
     metric: string;
     value: number;
   }[]>([]);
 
-  unitHandler = computed(() => {
+  private rawData = signal<Map<DateTime, number> | null>(null);
+  protected dataStream = computed(() => {
+    const raw = this.rawData();
+    if (!raw) {
+      return null;
+    }
+    this.units();
+    return this.convertTimeseriesMap(raw, this.unitHandler());
+  });
+
+  private unitHandler = computed(() => {
     return this.dataset().unitHandler;
   });
 
-  units = computed(() => {
+  private units = computed(() => {
     return this.unitHandler().unit();
   });
 
-  date = computed(() => {
+  protected date = computed(() => {
     let controller = this.dataset().dataState.getControl("date")! as OptionState<"date">;
     let date = controller.value();
     return date;
   });
 
-  label = computed(() => {
+  protected label = computed(() => {
     const dataset = this.dataset();
     const location = dataset.locationManager.location();
 
@@ -72,43 +78,21 @@ export class Timeseries {
     return name ? `${name} (SKN: ${skn})` : `Station (SKN: ${skn})`;
   });
 
-  subtext = computed(() => {
+  protected subtext = computed(() => {
     let dataset = this.dataset();
     let label = dataset.valueLabel();
     return label;
   });
 
-  mapStatLabel = computed(() => {
-    let dataset = this.dataset();
-    let controller = dataset.dataState.getControl("date");
-    let label = "Map Statistics";
-    if(controller) {
-      label = `${controller.stringValue} ${label}`;
-    }
-    return label;
-  });
-
-  tabManager = computed(() => {
+  private tabManager = computed(() => {
     return this.dataset().tabManager;
   });
 
-  timeseriesData = computed(() => {
+  protected timeseriesData = computed(() => {
     return this.dataset().timeseriesData;
   });
 
-  rasterData = computed(() => {
-    let rasterStreams = this.dataset().dataStreams.getStreamsOfType("raster");
-    // assume one for now
-    for(let streamId in rasterStreams) {
-      if(rasterStreams[streamId].hasValue()) {
-        let rasterData: RasterData = rasterStreams[streamId].value();
-        return rasterData;
-      }
-    }
-    return undefined;
-  });
-
-  tsExportName = computed(() => {
+  protected tsExportName = computed(() => {
     let dataset = this.dataset();
     let location = dataset.locationManager.location();
 
@@ -131,28 +115,29 @@ export class Timeseries {
     return label;
   });
 
-  hasSelection = computed(() => {
+  protected hasSelection = computed(() => {
     return this.timeseriesInfo() !== null;
   });
 
-  isLoading = computed(() => {
+  protected isLoading = computed(() => {
     return this.timeseriesDataResource.isLoading();
   });
+  private animationTimer: number | undefined;
 
-  hasError = computed(() => {
+  protected hasError = computed(() => {
     return this.timeseriesDataResource.error() !== undefined;
   });
 
-  hasData = computed(() => {
+  protected hasData = computed(() => {
     const stream = this.dataStream();
     return stream !== null && stream.size > 0;
   });
 
-  hasNoData = computed(() => {
+  protected hasNoData = computed(() => {
     return this.hasSelection() && !this.isLoading() && !this.hasError() && !this.hasData();
   });
 
-  getStatisticsBlock(stats: Statistics) {
+  private getStatisticsBlock(stats: Statistics) {
     return [
       { metric: "Minimum", value: stats.min },
       { metric: "Maximum", value: stats.max },
@@ -179,57 +164,24 @@ export class Timeseries {
     return convertedMap;
   }
 
-  timeseriesDataResource = resource({
-    // Trigger the loader whenever the query info OR the selected unit changes
-    params: () => ({
-      info: this.timeseriesInfo(),
-      unitHandler: this.unitHandler(),
-      unit: this.units()
-    }),
-
-    loader: async ({ params: { info, unitHandler }, abortSignal }) => {
-      if(!info) {
-        this.dataStream.set(null);
-        this.graphStats.set([]);
-        this.cachedRawData = null;
-        this.lastTimeseriesInfo = null;
-        return null;
-      }
-
-      // only units changed, reuse raw data and batch convert
-      if(this.lastTimeseriesInfo && this.lastTimeseriesInfo.equal(info) && this.cachedRawData) {
-        const convertedMap = this.convertTimeseriesMap(this.cachedRawData, unitHandler);
-        this.dataStream.set(convertedMap);
-        return true;
-      }
-
-      // query params changed, fetch new data from network
-      this.dataStream.set(null);
+  private timeseriesDataResource = resource({
+    params: () => this.timeseriesInfo() ?? undefined,
+    loader: async ({ params: info, abortSignal }) => {
+      this.rawData.set(null);
       this.graphStats.set([]);
-      const rawCache = new Map<DateTime, number>();
-      this.cachedRawData = rawCache;
-      this.lastTimeseriesInfo = null;
 
       const dateChunks = this.dataset().dateChunks;
 
       const chunkRequests = dateChunks.map(async (dateRange: [DateTime, DateTime]) => {
-        let data = await (info.type == "raster"
-          ? this.createRasterTSQuery(info, dateRange, abortSignal)
-          : this.createStationTSQuery(info, dateRange, abortSignal));
+        const data = await (info.type == "raster" ? this.createRasterTSQuery(info, dateRange, abortSignal) : this.createStationTSQuery(info, dateRange, abortSignal));
 
         if(abortSignal.aborted) {
           return;
         }
 
-        data.forEach((val, key) => {
-          rawCache.set(key, val);
-        });
-
-        const convertedChunk = this.convertTimeseriesMap(data, unitHandler);
-
-        this.dataStream.update(current => {
+        this.rawData.update(current => {
           const updatedMap = current ? new Map(current) : new Map<DateTime, number>();
-          convertedChunk.forEach((val, key) => {
+          data.forEach((val, key) => {
             updatedMap.set(key, val);
           });
           return updatedMap;
@@ -238,23 +190,17 @@ export class Timeseries {
 
       try {
         await Promise.all(chunkRequests);
-        if(!abortSignal.aborted) {
-          this.lastTimeseriesInfo = info;
-        }
       }
       catch(e: any) {
         if(e.name !== "AbortError") {
-          this.cachedRawData = null;
-          this.lastTimeseriesInfo = null;
           throw e;
         }
       }
-
       return true;
     }
   });
 
-  setViewportstats(viewportStats: Statistics) {
+  protected setViewportstats(viewportStats: Statistics) {
     let statBlock = this.getStatisticsBlock(viewportStats);
     this.graphStats.set(statBlock);
   }
@@ -313,19 +259,27 @@ export class Timeseries {
   }
 
   constructor() {
+    const MIN_ANIMATION_DURATION_MS = 10000;
     // Sync tab loading animation with resource loading state
-    effect((onCleanup) => {
+    effect(() => {
       const loading = this.isLoading();
       const manager = this.tabManager();
-
       untracked(() => {
-        manager.setAnimation("charts", loading ? TabManager.ANIMATIONS.GRAPH_LOADING : null);
-      });
-
-      onCleanup(() => {
-        untracked(() => {
+        if(loading) {
+          manager.setAnimation("charts", TabManager.ANIMATIONS.GRAPH_LOADING);
+          if(this.animationTimer !== undefined) {
+            clearTimeout(this.animationTimer);
+          }
+          this.animationTimer = setTimeout(() => {
+            this.animationTimer = undefined;
+            if(!this.isLoading()) {
+              manager.setAnimation("charts", null);
+            }
+          }, MIN_ANIMATION_DURATION_MS);
+        }
+        else if(this.animationTimer === undefined) {
           manager.setAnimation("charts", null);
-        });
+        }
       });
     });
 
@@ -333,7 +287,7 @@ export class Timeseries {
       let location = this.dataset().locationManager.location();
 
       if(!location) {
-        this.timeseriesInfo.set(null);
+        this.clearTimeseries();
         return;
       }
 
@@ -363,7 +317,7 @@ export class Timeseries {
       streamIds = this.dataset().dataStreams.getStreamIdsOfType(streamType);
       // if no streams for the selected type reset and ignore
       if(streamIds.length < 1) {
-        this.timeseriesInfo.set(null);
+        this.clearTimeseries();
         return;
       }
       // assume one for now
@@ -371,7 +325,7 @@ export class Timeseries {
       // get the stream params
       let params = this.dataset().dataStreams.getStreamParams(streamId)();
       if(!params) {
-        this.timeseriesInfo.set(null);
+        this.clearTimeseries();
         return;
       }
       let mergedParams = {
@@ -390,6 +344,17 @@ export class Timeseries {
         }
       });
     });
+
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.animationTimer);
+      this.tabManager().setAnimation("charts", null);
+    });
+  }
+
+  private clearTimeseries() {
+    this.timeseriesInfo.set(null);
+    this.rawData.set(null);
+    this.graphStats.set([]);
   }
 }
 
