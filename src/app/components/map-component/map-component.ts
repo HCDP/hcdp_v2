@@ -110,6 +110,8 @@ export class MapComponent {
   private isUpdatingLayers = false;
   private lastSelectedLocationKey: string | null = null;
   private activeLocationPopup: L.Popup | null = null;
+  private pendingPanCancel: (() => void) | null = null;
+  private skipFlyToKey: string | null = null;
 
   map = signal<L.Map | undefined>(undefined);
   roseOptions: RoseControlOptions;
@@ -125,6 +127,81 @@ export class MapComponent {
       return `station:${selectedLoc.location.skn}`;
     }
     return null;
+  }
+
+  private cancelPendingPan() {
+    this.pendingPanCancel?.();
+    this.pendingPanCancel = null;
+  }
+
+  private panAndSelectLocation(
+    mapInstance: L.Map,
+    lat: number,
+    lng: number,
+    type: "map" | "station",
+    location: any,
+    locationKey: string
+  ) {
+    this.cancelPendingPan();
+
+    const commitSelection = () => {
+      this.pendingPanCancel = null;
+      this.lastSelectedLocationKey = null;
+      this.skipFlyToKey = locationKey;
+      if(type === "map") {
+        this.typedDataset().locationManager.selectLocation("map", location);
+      }
+      else {
+        this.typedDataset().locationManager.selectLocation("station", location);
+      }
+    };
+
+    const currentPt = mapInstance.latLngToContainerPoint(mapInstance.getCenter());
+    const targetPt = mapInstance.latLngToContainerPoint([lat, lng]);
+    if(currentPt.distanceTo(targetPt) < 1) {
+      commitSelection();
+      return;
+    }
+
+    let settled = false;
+    let fallbackTimer: ReturnType<typeof setTimeout>;
+
+    const cleanup = () => {
+      clearTimeout(fallbackTimer);
+      mapInstance.off('moveend', onMoveEnd);
+      mapInstance.off('dragstart', onInterrupt);
+    };
+
+    const onMoveEnd = () => {
+      if(settled) return;
+      settled = true;
+      cleanup();
+      commitSelection();
+    };
+
+    const onInterrupt = () => {
+      if(settled) return;
+      settled = true;
+      cleanup();
+      this.pendingPanCancel = null;
+    };
+
+    this.pendingPanCancel = () => {
+      if(settled) return;
+      settled = true;
+      cleanup();
+      mapInstance.stop();
+    };
+
+    fallbackTimer = setTimeout(onMoveEnd, 900);
+
+    mapInstance.once('moveend', onMoveEnd);
+    mapInstance.once('dragstart', onInterrupt);
+
+    mapInstance.flyTo([lat, lng], mapInstance.getZoom(), {
+      animate: true,
+      duration: 0.75
+    });
   }
 
   constructor() {
@@ -300,6 +377,8 @@ export class MapComponent {
       // --- Complete Cleanup ---
       onDatasetCleanup(() => {
         isCancelled = true;
+        this.cancelPendingPan();
+        this.skipFlyToKey = null;
         this.mapRange.set(undefined);
         this.lastSelectedLocationKey = null;
         this.isPopupOpen = false;
@@ -323,6 +402,7 @@ export class MapComponent {
     });
 
     this.destroyRef.onDestroy(() => {
+      this.cancelPendingPan();
       this.mapSpinner.stop();
       const map = this.map();
       if(map) {
@@ -534,8 +614,9 @@ export class MapComponent {
         return;
       }
 
-      this.lastSelectedLocationKey = null;
-      this.typedDataset().locationManager.selectLocation("map", { lat: e.latlng.lat, lng: e.latlng.lng });
+      const loc = { lat: e.latlng.lat, lng: e.latlng.lng };
+      const key = this.getLocationKey({ type: "map", location: loc })!;
+      this.panAndSelectLocation(mapInstance, loc.lat, loc.lng, "map", loc, key);
     };
 
     mapInstance.on('click', onMapClick);
@@ -589,10 +670,15 @@ export class MapComponent {
 
           if(!isNaN(value)) {
             if(isNewLocation) {
-              mapInstance.flyTo([lat, lng], mapInstance.getZoom(), {
-                animate: true,
-                duration: 0.75
-              });
+              if(this.skipFlyToKey === locationKey) {
+                this.skipFlyToKey = null;
+              }
+              else {
+                mapInstance.flyTo([lat, lng], mapInstance.getZoom(), {
+                  animate: true,
+                  duration: 0.75
+                });
+              }
             }
 
             const cellBounds = leafletLayer.getCellBoundsFromGeoPos(L.latLng(lat, lng));
@@ -701,8 +787,8 @@ export class MapComponent {
       // Map -> App synchronization
       marker.on('click', (e: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(e);
-        this.lastSelectedLocationKey = null;
-        this.typedDataset().locationManager.selectLocation("station", metadata);
+        const key = this.getLocationKey({ type: "station", location: metadata })!;
+        this.panAndSelectLocation(mapInstance, metadata.lat, metadata.lng, "station", metadata, key);
       });
 
       markerEntries.push({ marker, station });
@@ -754,14 +840,19 @@ export class MapComponent {
 
           if(station) {
             if(isNewLocation) {
-              mapInstance.flyTo(
-                [stationMetadata.lat, stationMetadata.lng],
-                mapInstance.getZoom(),
-                {
-                  animate: true,
-                  duration: 0.75
-                }
-              );
+              if(this.skipFlyToKey === locationKey) {
+                this.skipFlyToKey = null;
+              }
+              else {
+                mapInstance.flyTo(
+                  [stationMetadata.lat, stationMetadata.lng],
+                  mapInstance.getZoom(),
+                  {
+                    animate: true,
+                    duration: 0.75
+                  }
+                );
+              }
             }
 
             const { name, skn, lat, lng } = station.metadata;

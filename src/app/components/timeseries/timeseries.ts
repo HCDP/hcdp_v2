@@ -259,7 +259,7 @@ export class Timeseries {
   }
 
   constructor() {
-    const MIN_ANIMATION_DURATION_MS = 10000;
+    const MIN_ANIMATION_DURATION_MS = 7000;
     // Sync tab loading animation with resource loading state
     effect(() => {
       const loading = this.isLoading();
